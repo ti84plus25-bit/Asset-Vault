@@ -1,0 +1,24 @@
+# Afhankelijkheden en builds
+node_modules/
+dist/
+dev-dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# NOOIT echte data in deze publieke repository
+*.avault
+*.avault.txt
+backups/
+exports/
+*.csv
+!tests/fixtures/**/*.csv
+*.xlsx
+.env
+.env.*
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
