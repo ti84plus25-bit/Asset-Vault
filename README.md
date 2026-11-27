@@ -56,7 +56,8 @@ Sommige toestellen kunnen geen binair bestand delen. Dan deelt de app automatisc
 3. Kies onder **Build and deployment → Source** de optie **GitHub Actions**.
 4. Push de code (zie hieronder). Het tabblad **Actions** toont dan de workflow *Test en deploy*. Die voert eerst
    alle tests uit en publiceert daarna.
-5. Na ±3 minuten staat de app op `https://<gebruiker>.github.io/asset-vault/`.
+5. Na ±3 minuten staat de app op `https://<gebruiker>.github.io/<reponaam>/`.
+   Voor deze repository is dat **https://ti84plus25-bit.github.io/Asset-Vault/**. Let op de hoofdletters.
 
 Een push naar `main` wordt alleen gepubliceerd als alle tests slagen.
 
@@ -74,7 +75,7 @@ Bij de eerste push opent Windows een venster om in te loggen bij GitHub.
 
 ## Op het beginscherm zetten (Android, Chrome)
 
-1. Open `https://<gebruiker>.github.io/asset-vault/` in **Chrome**.
+1. Open **https://ti84plus25-bit.github.io/Asset-Vault/** in **Chrome**.
 2. Tik op het menu **⋮** (rechtsboven) en kies **App installeren**. Staat die optie er niet, kies dan
    **Toevoegen aan startscherm** → **Installeren**.
 3. Open de app voortaan via het icoon *Vault*. Ze opent dan schermvullend en werkt ook zonder internet.
