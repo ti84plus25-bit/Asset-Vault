@@ -10,7 +10,7 @@ import { Banner, Button, Card, Page, SectionTitle } from '../ui/kit'
 function DemoCard() {
   const data = useCounts()
   const [msg, setMsg] = useState<{ level: 'ok' | 'error'; text: string } | null>(null)
-  if (!data || (data.counts.items ?? 0) > 0) return null
+  if (!data || ((data.counts.items ?? 0) > 0 && !msg)) return null
   return (
     <Card>
       <SectionTitle>Demodata</SectionTitle>
@@ -20,6 +20,7 @@ function DemoCard() {
       </p>
       <Button
         variant="secondary"
+        disabled={msg?.level === 'ok'}
         onClick={async () => {
           try {
             await loadDemoData()
