@@ -23,7 +23,11 @@ async function seed(page: Page) {
     const bytes = new Uint8Array(20000).map((_, i) => (i * 31) % 256)
     await new Promise<void>((res, rej) => {
       const tx = db.transaction(['items', 'photos', 'accounts'], 'readwrite')
-      tx.objectStore('items').put({ id: 'demo-1', name: 'Demo: Lego Galaxy Explorer', status: 'te koop', type: 'verkopen', purchasePriceCents: 4550 })
+      tx.objectStore('items').put({
+        id: 'demo-1', name: 'Demo: Lego Galaxy Explorer', category: '', condition: null, quantity: 1, purchasePriceCents: 4550,
+        purchaseDate: '2026-10-01', purchasedFrom: '', extraCostsCents: 0, estimatedValueCents: null, storageLocation: '', notes: '',
+        type: 'verkopen', status: 'te_koop', bulkPurchaseId: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
+      })
       tx.objectStore('photos').put({ id: 'foto-1', ownerId: 'demo-1', blob: new Blob([bytes], { type: 'image/jpeg' }) })
       tx.objectStore('accounts').put({ id: 'acc-1', name: 'Demo zichtrekening', balanceCents: 123456 })
       tx.oncomplete = () => res()

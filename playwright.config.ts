@@ -12,6 +12,7 @@ export default defineConfig({
     baseURL: `http://localhost:4173${base}`,
     acceptDownloads: true,
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   projects: [
     {

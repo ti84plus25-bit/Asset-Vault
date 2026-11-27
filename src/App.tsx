@@ -3,12 +3,22 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { db } from './db/db'
 import { getSetting, setSetting } from './db/settings'
 import { requestPersistence } from './lib/storage'
-import { navigate, useRoute } from './router'
+import { match, navigate, useRoute, type Match } from './router'
 import { Backup } from './screens/Backup'
 import { Dashboard } from './screens/Dashboard'
+import { Export } from './screens/Export'
 import { Meer } from './screens/Meer'
 import { Opslag } from './screens/Opslag'
-import { NotFound, Verkoop, Voorraad } from './screens/Placeholders'
+import { NotFound } from './screens/Placeholders'
+import { BulkSplit } from './screens/voorraad/Bulk'
+import { ItemDetail } from './screens/voorraad/Detail'
+import { ItemEdit } from './screens/voorraad/Edit'
+import { VoorraadList } from './screens/voorraad/List'
+import { QuickAdd } from './screens/voorraad/QuickAdd'
+import { ListingForm } from './screens/verkoop/ListingForm'
+import { VerkoopOverview } from './screens/verkoop/Overview'
+import { SaleDetail } from './screens/verkoop/SaleDetail'
+import { SaleForm } from './screens/verkoop/SaleForm'
 import { Icon, type IconName } from './ui/icons'
 import { Banner, Button, cx } from './ui/kit'
 
@@ -55,29 +65,7 @@ function Shell() {
   const route = useRoute()
   const [sheet, setSheet] = useState(false)
 
-  let screen
-  switch (route) {
-    case '/dashboard':
-      screen = <Dashboard />
-      break
-    case '/voorraad':
-      screen = <Voorraad />
-      break
-    case '/verkoop':
-      screen = <Verkoop />
-      break
-    case '/meer':
-      screen = <Meer />
-      break
-    case '/meer/backup':
-      screen = <Backup />
-      break
-    case '/meer/opslag':
-      screen = <Opslag />
-      break
-    default:
-      screen = <NotFound />
-  }
+  const screen = renderRoute(route)
 
   return (
     <>
@@ -87,6 +75,40 @@ function Shell() {
       {sheet && <AddSheet onClose={() => setSheet(false)} />}
     </>
   )
+}
+
+function renderRoute(route: string) {
+  const path = route.split('?')[0]
+  switch (path) {
+    case '/dashboard':
+      return <Dashboard />
+    case '/voorraad':
+      return <VoorraadList />
+    case '/voorraad/nieuw':
+      return <QuickAdd key={route} />
+    case '/voorraad/bulk':
+      return <BulkSplit />
+    case '/verkoop':
+      return <VerkoopOverview />
+    case '/verkoop/verkocht':
+      return <SaleForm key={route} itemId={match(route, '/verkoop/verkocht')!.query.get('item')} />
+    case '/verkoop/listing/nieuw':
+      return <ListingForm key={route} listingId={null} itemId={match(route, '/verkoop/listing/nieuw')!.query.get('item')} />
+    case '/meer':
+      return <Meer />
+    case '/meer/backup':
+      return <Backup />
+    case '/meer/opslag':
+      return <Opslag />
+    case '/meer/export':
+      return <Export />
+  }
+  let m: Match | null
+  if ((m = match(route, '/voorraad/:id/bewerk'))) return <ItemEdit key={m.params.id} id={m.params.id} />
+  if ((m = match(route, '/voorraad/:id'))) return <ItemDetail key={m.params.id} id={m.params.id} />
+  if ((m = match(route, '/verkoop/listing/:id'))) return <ListingForm key={m.params.id} listingId={m.params.id} itemId={null} />
+  if ((m = match(route, '/verkoop/:id'))) return <SaleDetail key={m.params.id} id={m.params.id} />
+  return <NotFound />
 }
 
 const TABS: { path: string; label: string; icon: IconName }[] = [
@@ -138,9 +160,9 @@ function BottomNav({ route, onAdd }: { route: string; onAdd: () => void }) {
   )
 }
 
-const ADD_ACTIONS: { label: string; icon: IconName; phase: string }[] = [
-  { label: 'Nieuw item (snel)', icon: 'camera', phase: 'b' },
-  { label: 'Verkoop registreren', icon: 'tag', phase: 'b' },
+const ADD_ACTIONS: { label: string; icon: IconName; phase?: string; href?: string }[] = [
+  { label: 'Nieuw item (snel)', icon: 'camera', href: '/voorraad/nieuw' },
+  { label: 'Verkoop registreren', icon: 'tag', href: '/verkoop/verkocht' },
   { label: 'Saldo aanpassen', icon: 'bank', phase: 'c' },
   { label: 'Inkomst', icon: 'cash', phase: 'c' },
   { label: 'Crypto-transactie', icon: 'coin', phase: 'd' },
@@ -164,13 +186,21 @@ function AddSheet({ onClose }: { onClose: () => void }) {
             <button
               key={a.label}
               type="button"
-              disabled
-              className="flex min-h-24 flex-col items-start justify-between rounded-2xl bg-slate-100 p-3 text-left disabled:opacity-60 dark:bg-slate-800"
+              disabled={!a.href}
+              onClick={() => {
+                if (!a.href) return
+                onClose()
+                navigate(a.href)
+              }}
+              className={cx(
+                'flex min-h-24 flex-col items-start justify-between rounded-2xl p-3 text-left disabled:opacity-50 active:scale-[.98]',
+                a.href ? 'bg-brand-50 text-brand-900 ring-1 ring-brand-100 dark:bg-brand-900 dark:text-brand-50 dark:ring-brand-800' : 'bg-slate-100 dark:bg-slate-800',
+              )}
             >
               <Icon name={a.icon} />
               <span>
                 <span className="block font-semibold leading-tight">{a.label}</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">fase {a.phase}</span>
+                {a.phase && <span className="text-xs text-slate-500 dark:text-slate-400">fase {a.phase}</span>}
               </span>
             </button>
           ))}

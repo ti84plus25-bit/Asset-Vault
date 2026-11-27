@@ -5,7 +5,8 @@ export function Meer() {
     <Page title="Meer">
       <List>
         <ListLink icon="disk" label="Backup en herstel" sub="Versleuteld bestand naar je cloud" href="/meer/backup" />
-        <ListLink icon="shield" label="Opslag en privacy" sub="Persistente opslag, versie, privacy" href="/meer/opslag" />
+        <ListLink icon="file" label="CSV-export" sub="Voorraad, verkopen, listings" href="/meer/export" />
+        <ListLink icon="shield" label="Opslag en privacy" sub="Persistente opslag, demodata, versie" href="/meer/opslag" />
       </List>
       <List>
         <ListLink icon="bank" label="Bank en cash" sub="Komt in fase c" disabled />

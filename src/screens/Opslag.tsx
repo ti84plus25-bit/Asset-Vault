@@ -3,8 +3,42 @@ import { db } from '../db/db'
 import { setSetting } from '../db/settings'
 import { formatBytes } from '../lib/money'
 import { requestPersistence } from '../lib/storage'
-import { useStorageStatus } from '../hooks'
+import { useCounts, useStorageStatus } from '../hooks'
+import { loadDemoData } from '../db/demo'
 import { Banner, Button, Card, Page, SectionTitle } from '../ui/kit'
+
+function DemoCard() {
+  const data = useCounts()
+  const [msg, setMsg] = useState<{ level: 'ok' | 'error'; text: string } | null>(null)
+  if (!data || (data.counts.items ?? 0) > 0) return null
+  return (
+    <Card>
+      <SectionTitle>Demodata</SectionTitle>
+      <p className="mb-3 text-[15px] text-slate-600 dark:text-slate-400">
+        Probeer de app met een paar verzonnen items, listings en verkopen. Wis ze daarna door de items te verwijderen, of herstel een
+        lege backup.
+      </p>
+      <Button
+        variant="secondary"
+        onClick={async () => {
+          try {
+            await loadDemoData()
+            setMsg({ level: 'ok', text: 'Demodata geladen. Kijk bij Voorraad en Verkoop.' })
+          } catch (e) {
+            setMsg({ level: 'error', text: e instanceof Error ? e.message : 'Mislukt' })
+          }
+        }}
+      >
+        Demodata laden
+      </Button>
+      {msg && (
+        <div className="mt-3">
+          <Banner level={msg.level}>{msg.text}</Banner>
+        </div>
+      )}
+    </Card>
+  )
+}
 
 export function Opslag() {
   const [status, refresh] = useStorageStatus()
@@ -61,6 +95,8 @@ export function Opslag() {
           </li>
         </ul>
       </Card>
+
+      <DemoCard />
 
       <Card>
         <SectionTitle>Versie</SectionTitle>

@@ -19,6 +19,34 @@ export function useRoute(): string {
   return path
 }
 
-export function navigate(path: string): void {
-  window.location.hash = path
+export function navigate(path: string, opts: { replace?: boolean } = {}): void {
+  if (opts.replace) {
+    window.location.replace(`${window.location.pathname}${window.location.search}#${path}`)
+  } else {
+    window.location.hash = path
+  }
+}
+
+export function goBack(fallback: string): void {
+  if (window.history.length > 1) window.history.back()
+  else navigate(fallback, { replace: true })
+}
+
+export interface Match {
+  params: Record<string, string>
+  query: URLSearchParams
+}
+
+/** match('/voorraad/abc?x=1', '/voorraad/:id') -> { params: { id: 'abc' }, query } */
+export function match(path: string, pattern: string): Match | null {
+  const [p, q = ''] = path.split('?')
+  const a = p.split('/').filter(Boolean)
+  const b = pattern.split('/').filter(Boolean)
+  if (a.length !== b.length) return null
+  const params: Record<string, string> = {}
+  for (let i = 0; i < b.length; i++) {
+    if (b[i].startsWith(':')) params[b[i].slice(1)] = decodeURIComponent(a[i])
+    else if (a[i] !== b[i]) return null
+  }
+  return { params, query: new URLSearchParams(q) }
 }
