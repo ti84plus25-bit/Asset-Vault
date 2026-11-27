@@ -8,11 +8,12 @@ import { navigate } from '../../router'
 import { Banner, Button, Card, Empty, Page, SectionTitle, cx } from '../../ui/kit'
 import { Stat } from '../../ui/items'
 
-const ORIGIN_LABEL: Record<IncomeEntry['origin'], string> = { manueel: 'manueel', bank: 'bank', verkoop: 'verkoop' }
+const ORIGIN_LABEL: Record<IncomeEntry['origin'], string> = { manueel: 'manueel', bank: 'bank', verkoop: 'verkoop', crypto: 'crypto' }
 
 export function entryHref(e: IncomeEntry): string {
   if (e.origin === 'manueel') return `/inkomsten/${e.refId}`
   if (e.origin === 'bank') return `/bank/tx/${e.refId}`
+  if (e.origin === 'crypto') return `/crypto/tx/${e.refId}`
   return `/verkoop/${e.refId}`
 }
 
@@ -45,7 +46,10 @@ export function Inkomsten() {
           <Stat label="Inkomsten" value={formatEuro(total.amountCents)} sub={`${inMonth.length} posten`} />
           <Stat label="Winst" value={formatEuro(total.profitCents)} sub={`${year}: ${formatEuro(yearTotal.profitCents)}`} tone={total.profitCents < 0 ? 'neg' : undefined} />
         </div>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Bij verkopen is de inkomst de verkoopprijs en de winst wat overblijft na kosten en aankoopprijs.</p>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          Bij verkopen is de inkomst de verkoopprijs en de winst wat overblijft na kosten en aankoopprijs. Bij crypto tellen rewards en
+          gerealiseerde winst (of verlies).
+        </p>
       </Card>
 
       {missing.map((s) => (

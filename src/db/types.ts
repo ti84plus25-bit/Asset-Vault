@@ -251,6 +251,70 @@ export interface Income {
   updatedAt: string
 }
 
+// ---- Crypto ----
+
+export interface CryptoAsset {
+  id: string
+  /** CoinGecko-id (bv. "bitcoin"); leeg = geen automatische koers. */
+  coingeckoId: string
+  symbol: string
+  name: string
+  /** Manuele koers in EUR (decimale string) voor munten zonder CoinGecko-id. */
+  manualPriceEur: string | null
+  createdAt: string
+}
+
+export interface Wallet {
+  id: string
+  /** Enkel een naam (bv. "Bitvavo", "Ledger"). Nooit seeds, keys of adressen. */
+  name: string
+  createdAt: string
+}
+
+export type CryptoTxType = 'koop' | 'verkoop' | 'swap' | 'transfer' | 'fee' | 'reward'
+export const CRYPTO_TX_LABEL: Record<CryptoTxType, string> = {
+  koop: 'Koop',
+  verkoop: 'Verkoop',
+  swap: 'Swap',
+  transfer: 'Transfer',
+  fee: 'Fee',
+  reward: 'Reward',
+}
+
+/**
+ * Hoeveelheden als decimale string (min. 18 decimalen), bedragen in centen.
+ *  koop:     assetId/quantity gekocht voor eurCents (+ feeEurCents)
+ *  verkoop:  assetId/quantity verkocht voor eurCents (- feeEurCents)
+ *  swap:     assetId/quantity gegeven, toAssetId/toQuantity ontvangen, eurCents = waarde
+ *  transfer: assetId/quantity van walletId naar toWalletId, feeQuantity gaat verloren
+ *  fee:      assetId/quantity betaald als fee
+ *  reward:   assetId/quantity ontvangen (staking, airdrop), eurCents = waarde bij ontvangst
+ */
+export interface CryptoTx {
+  id: string
+  date: IsoDate
+  type: CryptoTxType
+  walletId: string
+  toWalletId: string | null
+  assetId: string
+  quantity: string
+  toAssetId: string | null
+  toQuantity: string | null
+  eurCents: Cents
+  feeEurCents: Cents
+  feeQuantity: string | null
+  note: string
+  importHash: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PriceCacheEntry {
+  coinId: string
+  priceEur: string
+  fetchedAt: string
+}
+
 export function platformName(p: { platform: Platform; platformName: string }): string {
   return p.platform === 'andere' && p.platformName.trim() ? p.platformName.trim() : PLATFORM_LABEL[p.platform]
 }

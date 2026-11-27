@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { parseEuro, centsToInput, type Cents } from '../lib/money'
+import { decToString, parseDec } from '../lib/decimal'
 import { cx } from './kit'
 
 const INPUT =
@@ -122,6 +123,57 @@ export function MoneyField({
             }
           }}
         />
+      </div>
+    </Label>
+  )
+}
+
+/** Exacte hoeveelheid (crypto): tot 18 decimalen, als string bewaard. */
+export function DecField({
+  label,
+  value,
+  onValue,
+  hint,
+  unit,
+}: {
+  label: string
+  /** Canonieke string of '' */
+  value: string
+  onValue: (canonical: string | null | undefined) => void
+  hint?: ReactNode
+  unit?: string
+}) {
+  const [text, setText] = useState(value ? value.replace('.', ',') : '')
+  useEffect(() => {
+    const p = text.trim() === '' ? '' : parseDec(text)
+    const cur = p === null || p === '' ? p : decToString(p)
+    if (cur !== value && !(cur === null)) setText(value ? value.replace('.', ',') : '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+  const invalid = text.trim() !== '' && parseDec(text) === null
+  return (
+    <Label text={label} hint={invalid ? <span className="text-red-700 dark:text-red-400">Ongeldig getal (max. 18 decimalen)</span> : hint}>
+      <div className="relative">
+        <input
+          className={cx(INPUT, 'tabular-nums', unit && 'pr-16', invalid && 'ring-2 ring-red-600')}
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          onChange={(e) => {
+            const v = e.target.value
+            setText(v)
+            if (v.trim() === '') onValue(null)
+            else {
+              const p = parseDec(v)
+              onValue(p === null || p < 0n ? undefined : decToString(p))
+            }
+          }}
+        />
+        {unit && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-slate-500">
+            {unit}
+          </span>
+        )}
       </div>
     </Label>
   )

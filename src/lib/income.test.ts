@@ -41,6 +41,36 @@ describe('inkomsten zonder dubbels', () => {
   })
 })
 
+describe('crypto-inkomsten', () => {
+  it('rewards en gerealiseerde winst/verlies tellen, onder bron Crypto', () => {
+    const e = incomeEntries({
+      sources: [],
+      incomes: [],
+      bankTx: [],
+      items: [],
+      sales: [],
+      crypto: {
+        rewards: [{ txId: 'r', date: '2026-11-02', assetId: 'eth', eurCents: 500 }],
+        realized: [
+          { txId: 's', date: '2026-11-03', assetId: 'btc', proceedsCents: 3000, costCents: 2000, gainCents: 1000 },
+          { txId: 'f', date: '2026-11-04', assetId: 'btc', proceedsCents: 0, costCents: 30, gainCents: -30 },
+          { txId: 'z', date: '2026-11-05', assetId: 'btc', proceedsCents: 10, costCents: 10, gainCents: 0 },
+        ],
+        symbols: new Map([
+          ['eth', 'ETH'],
+          ['btc', 'BTC'],
+        ]),
+      },
+    })
+    expect(e.map((x) => [x.label, x.amountCents])).toEqual([
+      ['gerealiseerd BTC', -30],
+      ['gerealiseerd BTC', 1000],
+      ['reward ETH', 500],
+    ])
+    expect(totalsBySource(e)[0]).toMatchObject({ sourceName: 'Crypto', amountCents: 1470, kind: 'crypto' })
+  })
+})
+
 describe('signalen', () => {
   it('manuele + bankinkomst van dezelfde bron = mogelijk dubbel', () => {
     const e = incomeEntries({

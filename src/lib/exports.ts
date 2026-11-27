@@ -2,11 +2,14 @@ import { tables } from '../db/repo'
 import { CONDITION_LABEL, INCOME_KIND_LABEL, STATUS_LABEL, TX_CATEGORY_LABEL, platformName } from '../db/types'
 import { ftables } from '../db/finance'
 import { incomeEntries } from './income'
+import { ctables } from '../db/cryptoRepo'
+import { CRYPTO_TX_LABEL } from '../db/types'
+import { computePortfolio, sortTx } from './crypto'
 import { formatPercent, saleCostBasis, saleResult, saleStartDate } from './calc'
 import { csvAmount, toCsv } from './csv'
 import { formatDate } from './dates'
 
-export type ExportKind = 'items' | 'listings' | 'sales' | 'bank' | 'incomes'
+export type ExportKind = 'items' | 'listings' | 'sales' | 'bank' | 'incomes' | 'crypto'
 
 export async function buildExport(kind: ExportKind): Promise<{ filename: string; csv: string; rows: number }> {
   const t = tables()
@@ -30,14 +33,43 @@ export async function buildExport(kind: ExportKind): Promise<{ filename: string;
     ])
     return { filename: `asset-vault-bank-${stamp}.csv`, csv, rows: txs.length }
   }
+  if (kind === 'crypto') {
+    const c = ctables()
+    const assets = new Map((await c.assets.toArray()).map((a) => [a.id, a.symbol]))
+    const wallets = new Map((await c.wallets.toArray()).map((w) => [w.id, w.name]))
+    const all = await c.tx.toArray()
+    const p = computePortfolio(all)
+    const gain = new Map<string, number>()
+    for (const r of p.realized) gain.set(r.txId, (gain.get(r.txId) ?? 0) + r.gainCents)
+    // Hoeveelheden met punt en volle precisie (18 decimalen), zodat er niets verloren gaat.
+    const csv = toCsv(sortTx(all), [
+      { header: 'Datum', value: (x) => formatDate(x.date) },
+      { header: 'Type', value: (x) => CRYPTO_TX_LABEL[x.type] },
+      { header: 'Wallet', value: (x) => wallets.get(x.walletId) ?? '' },
+      { header: 'Naar wallet', value: (x) => (x.toWalletId ? (wallets.get(x.toWalletId) ?? '') : '') },
+      { header: 'Munt', value: (x) => assets.get(x.assetId) ?? '' },
+      { header: 'Aantal', value: (x) => x.quantity },
+      { header: 'Ontvangen munt', value: (x) => (x.toAssetId ? (assets.get(x.toAssetId) ?? '') : '') },
+      { header: 'Ontvangen aantal', value: (x) => x.toQuantity ?? '' },
+      { header: 'EUR', value: (x) => csvAmount(x.eurCents) },
+      { header: 'Fee EUR', value: (x) => csvAmount(x.feeEurCents) },
+      { header: 'Fee munten', value: (x) => x.feeQuantity ?? '' },
+      { header: 'Gerealiseerd', value: (x) => (gain.has(x.id) ? csvAmount(gain.get(x.id)) : '') },
+      { header: 'Notitie', value: (x) => x.note },
+    ])
+    return { filename: `asset-vault-crypto-${stamp}.csv`, csv, rows: all.length }
+  }
   if (kind === 'incomes') {
     const f = ftables()
+    const c = ctables()
+    const p = computePortfolio(await c.tx.toArray())
     const entries = incomeEntries({
       sources: await f.incomeSources.toArray(),
       incomes: await f.incomes.toArray(),
       bankTx: await f.bankTransactions.toArray(),
       items,
       sales: await t.sales.toArray(),
+      crypto: { realized: p.realized, rewards: p.rewards, symbols: new Map((await c.assets.toArray()).map((a) => [a.id, a.symbol])) },
     }).reverse()
     const csv = toCsv(entries, [
       { header: 'Datum', value: (e) => formatDate(e.date) },

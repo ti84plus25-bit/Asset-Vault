@@ -55,6 +55,14 @@ export const MIGRATIONS: Migration[] = [
       bankTransactions: 'id, accountId, date, &dedupeHash, importBatchId, category',
     },
   },
+  {
+    // Fase d: munten zonder CoinGecko-id (leeg) mogen meermaals voorkomen.
+    version: 3,
+    stores: {
+      cryptoAssets: 'id, coingeckoId, symbol',
+      cryptoTx: 'id, date, walletId, assetId, importHash',
+    },
+  },
 ]
 
 export function latestVersion(migrations: Migration[] = MIGRATIONS): number {

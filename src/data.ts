@@ -2,7 +2,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { tables } from './db/repo'
-import type { Account, BankTransaction, Income, IncomeSource, Item, Listing, Photo, Sale } from './db/types'
+import type { Account, BankTransaction, CryptoAsset, CryptoTx, Income, IncomeSource, Item, Listing, Photo, PriceCacheEntry, Sale, Wallet } from './db/types'
+import { ctables } from './db/cryptoRepo'
+import { computePortfolio, portfolioTotals, viewPosition, type Portfolio, type PortfolioTotals, type PositionView } from './lib/crypto'
+import { priceFor } from './lib/prices'
 import { ftables } from './db/finance'
 import { incomeEntries, type IncomeEntry } from './lib/income'
 
@@ -53,10 +56,55 @@ export function useIncomeEntries(): IncomeEntry[] | undefined {
   const bankTx = useBankTx()
   const items = useItems()
   const sales = useSales()
-  return useMemo(
-    () => (sources && incomes && bankTx && items && sales ? incomeEntries({ sources, incomes, bankTx, items, sales }) : undefined),
-    [sources, incomes, bankTx, items, sales],
-  )
+  const assets = useCryptoAssets()
+  const ctx = useCryptoTx()
+  return useMemo(() => {
+    if (!sources || !incomes || !bankTx || !items || !sales || !assets || !ctx) return undefined
+    const p = computePortfolio(ctx)
+    const crypto = { realized: p.realized, rewards: p.rewards, symbols: new Map(assets.map((a) => [a.id, a.symbol])) }
+    return incomeEntries({ sources, incomes, bankTx, items, sales, crypto })
+  }, [sources, incomes, bankTx, items, sales, assets, ctx])
+}
+
+export function useCryptoAssets(): CryptoAsset[] | undefined {
+  return useLiveQuery(async () => (await ctables().assets.toArray()).sort((a, b) => a.symbol.localeCompare(b.symbol)), [])
+}
+export function useWallets(): Wallet[] | undefined {
+  return useLiveQuery(async () => (await ctables().wallets.toArray()).sort((a, b) => a.name.localeCompare(b.name, 'nl')), [])
+}
+export function useCryptoTx(): CryptoTx[] | undefined {
+  return useLiveQuery(() => ctables().tx.toArray(), [])
+}
+export function usePriceCache(): Map<string, PriceCacheEntry> | undefined {
+  return useLiveQuery(async () => new Map((await ctables().prices.toArray()).map((p) => [p.coinId, p])), [])
+}
+
+export interface CryptoState {
+  assets: Map<string, CryptoAsset>
+  portfolio: Portfolio
+  views: PositionView[]
+  totals: PortfolioTotals
+  /** Oudste koers die gebruikt wordt (ISO) of null. */
+  oldestPriceAt: string | null
+}
+
+export function useCrypto(): CryptoState | undefined {
+  const assets = useCryptoAssets()
+  const txs = useCryptoTx()
+  const cache = usePriceCache()
+  return useMemo(() => {
+    if (!assets || !txs || !cache) return undefined
+    const byId = new Map(assets.map((a) => [a.id, a]))
+    const portfolio = computePortfolio(txs)
+    let oldest: string | null = null
+    const views = [...portfolio.positions.values()].map((p) => {
+      const pr = priceFor(byId.get(p.assetId), cache)
+      if (p.qty > 0n && pr.fetchedAt && (!oldest || pr.fetchedAt < oldest)) oldest = pr.fetchedAt
+      return viewPosition(p, pr.price)
+    })
+    views.sort((a, b) => (b.valueCents ?? b.costCents) - (a.valueCents ?? a.costCents))
+    return { assets: byId, portfolio, views, totals: portfolioTotals(views), oldestPriceAt: oldest }
+  }, [assets, txs, cache])
 }
 
 /** Unieke, niet-lege waarden van een veld (voor suggesties). */

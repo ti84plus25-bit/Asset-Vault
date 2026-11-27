@@ -5,7 +5,8 @@ import { todayIso } from '../lib/dates'
 import { missingRecurring, possibleDuplicates, sumEntries, totalsBySource } from '../lib/income'
 import { formatEuro } from '../lib/money'
 import { useCounts, useSettings, useStorageStatus } from '../hooks'
-import { useAccounts, useBankTx, useIncomeEntries, useItems, useListings, useSales, useSources } from '../data'
+import { useAccounts, useBankTx, useCrypto, useIncomeEntries, useItems, useListings, useSales, useSources } from '../data'
+import { formatDateTime } from '../lib/dates'
 import { navigate } from '../router'
 import { Banner, Button, Card, Page, SectionTitle } from '../ui/kit'
 import { Stat } from '../ui/items'
@@ -32,6 +33,8 @@ export function Dashboard() {
   const monthTotal = sumEntries(monthEntries)
   const bySource = totalsBySource(monthEntries)
   const bank = accounts ? bankTotal(accounts) : 0
+  const crypto = useCrypto()
+  const cryptoValue = crypto?.totals.valueCents ?? 0
 
   const stale = (listings ?? []).filter((l) => l.status === 'actief' && (daysBetweenDates(l.listedAt, today) ?? 0) > STALE_LISTING_DAYS)
   const toShip = (sales ?? []).filter((s) => !s.completedAt && !s.returnedAt).length
@@ -87,14 +90,19 @@ export function Dashboard() {
   return (
     <Page title="Dashboard">
       <Card>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Vermogen (bank + voorraad aan verwachte waarde)</p>
-        <p className="mt-1 text-3xl font-bold tabular-nums">{formatEuro(bank + (stock?.expectedCents ?? 0))}</p>
-        <p className="text-sm text-slate-500 dark:text-slate-400">aan aankoopwaarde: {formatEuro(bank + (stock?.costCents ?? 0))}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Vermogen (voorraad aan verwachte waarde)</p>
+        <p className="mt-1 text-3xl font-bold tabular-nums">{formatEuro(bank + cryptoValue + (stock?.expectedCents ?? 0))}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">voorraad aan aankoopwaarde: {formatEuro(bank + cryptoValue + (stock?.costCents ?? 0))}</p>
         <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
           <Stat label="Bank en cash" value={formatEuro(bank)} sub={`${(accounts ?? []).filter((a) => !a.archived).length} rekeningen`} />
+          <Stat
+            label="Crypto"
+            value={formatEuro(cryptoValue)}
+            sub={crypto?.oldestPriceAt ? `koers ${formatDateTime(crypto.oldestPriceAt)}` : crypto?.totals.withoutPrice ? 'deels zonder koers' : undefined}
+          />
           <Stat label="Voorraad (verwacht)" value={formatEuro(stock?.expectedCents ?? 0)} sub={`aankoop ${formatEuro(stock?.costCents ?? 0)}`} />
         </div>
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Crypto volgt in fase d, grafieken in fase e.</p>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Grafieken en evolutie volgen in fase e.</p>
       </Card>
 
       <Card>

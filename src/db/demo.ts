@@ -5,6 +5,7 @@ import { createItem, emptyItem, registerSale, saveListing, tables } from './repo
 import { db as defaultDb, type VaultDB } from './db'
 import { commitImport, ftables, previewImport, saveAccount, saveSource } from './finance'
 import type { ParsedTx } from '../lib/bankcsv'
+import { ctables, saveAsset, saveCryptoTx, saveWallet } from './cryptoRepo'
 
 function daysAgo(n: number): string {
   const d = new Date()
@@ -41,5 +42,19 @@ export async function loadDemoData(d: VaultDB = defaultDb): Promise<void> {
       { line: 4, date: daysAgo(3), amountCents: 1200, counterparty: 'Een vriend', counterpartyIban: '', description: 'Terugbetaling etentje', balanceCents: 245100 },
     ]
     await commitImport(zicht, await previewImport(zicht, rows, d), d)
+  }
+
+  // Crypto (verzonnen hoeveelheden)
+  if ((await ctables(d).tx.count()) === 0) {
+    const btc = await saveAsset({ coingeckoId: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', manualPriceEur: null }, null, d)
+    const eth = await saveAsset({ coingeckoId: 'ethereum', symbol: 'ETH', name: 'Ethereum', manualPriceEur: null }, null, d)
+    const ex = await saveWallet('Demo exchange', null, d)
+    const hw = await saveWallet('Demo hardware wallet', null, d)
+    const base = { toWalletId: null, toAssetId: null, toQuantity: null, feeEurCents: 0, feeQuantity: null, note: '', importHash: '' }
+    await saveCryptoTx({ ...base, date: daysAgo(200), type: 'koop', walletId: ex, assetId: btc, quantity: '0.02', eurCents: 100000, feeEurCents: 250 }, null, d)
+    await saveCryptoTx({ ...base, date: daysAgo(150), type: 'koop', walletId: ex, assetId: eth, quantity: '0.5', eurCents: 120000 }, null, d)
+    await saveCryptoTx({ ...base, date: daysAgo(120), type: 'transfer', walletId: ex, toWalletId: hw, assetId: btc, quantity: '0.015', feeQuantity: '0.0001', eurCents: 0 }, null, d)
+    await saveCryptoTx({ ...base, date: daysAgo(15), type: 'reward', walletId: ex, assetId: eth, quantity: '0.0042', eurCents: 1050, note: 'staking' }, null, d)
+    await saveCryptoTx({ ...base, date: daysAgo(4), type: 'verkoop', walletId: ex, assetId: btc, quantity: '0.0049', eurCents: 30000, feeEurCents: 150 }, null, d)
   }
 }

@@ -25,6 +25,12 @@ import { BankOverview } from './screens/bank/BankOverview'
 import { BankImport } from './screens/bank/Import'
 import { Indelen, TxDetail } from './screens/bank/TxDetail'
 import { IncomeForm } from './screens/inkomsten/IncomeForm'
+import { AssetDetail } from './screens/crypto/AssetDetail'
+import { CoinsList, WalletsList } from './screens/crypto/CoinsWallets'
+import { CryptoImport } from './screens/crypto/CryptoImport'
+import { CryptoOverview } from './screens/crypto/CryptoOverview'
+import { CryptoTxForm } from './screens/crypto/CryptoTxForm'
+import { AllCryptoTx } from './screens/crypto/TxList'
 import { Inkomsten } from './screens/inkomsten/Inkomsten'
 import { SourceForm, SourcesList } from './screens/inkomsten/Sources'
 import { Icon, type IconName } from './ui/icons'
@@ -124,10 +130,24 @@ function renderRoute(route: string) {
       return <IncomeForm key={route} id={null} sourceId={match(route, '/inkomsten/nieuw')!.query.get('bron')} />
     case '/inkomsten/bronnen':
       return <SourcesList />
+    case '/crypto':
+      return <CryptoOverview />
+    case '/crypto/tx/nieuw':
+      return <CryptoTxForm key={route} id={null} assetId={match(route, '/crypto/tx/nieuw')!.query.get('munt')} />
+    case '/crypto/transacties':
+      return <AllCryptoTx />
+    case '/crypto/munten':
+      return <CoinsList />
+    case '/crypto/wallets':
+      return <WalletsList />
+    case '/crypto/import':
+      return <CryptoImport />
     case '/inkomsten/bron/nieuw':
       return <SourceForm key={route} id={null} fromTx={match(route, '/inkomsten/bron/nieuw')!.query.get('tx')} />
   }
   let m: Match | null
+  if ((m = match(route, '/crypto/tx/:id'))) return <CryptoTxForm key={m.params.id} id={m.params.id} assetId={null} />
+  if ((m = match(route, '/crypto/munt/:id'))) return <AssetDetail key={m.params.id} id={m.params.id} />
   if ((m = match(route, '/bank/tx/:id'))) return <TxDetail key={m.params.id} id={m.params.id} />
   if ((m = match(route, '/bank/:id/bewerk'))) return <AccountForm key={m.params.id} id={m.params.id} />
   if ((m = match(route, '/bank/:id'))) return <AccountDetail key={m.params.id} id={m.params.id} />
@@ -194,7 +214,7 @@ const ADD_ACTIONS: { label: string; icon: IconName; phase?: string; href?: strin
   { label: 'Verkoop registreren', icon: 'tag', href: '/verkoop/verkocht' },
   { label: 'Saldo aanpassen', icon: 'bank', href: '/bank' },
   { label: 'Inkomst', icon: 'cash', href: '/inkomsten/nieuw' },
-  { label: 'Crypto-transactie', icon: 'coin', phase: 'd' },
+  { label: 'Crypto-transactie', icon: 'coin', href: '/crypto/tx/nieuw' },
   { label: 'Connectie of kennis', icon: 'people', phase: 'f' },
 ]
 

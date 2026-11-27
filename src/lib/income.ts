@@ -10,6 +10,7 @@
 import type { BankTransaction, Income, IncomeKind, IncomeSource, Item, Sale } from '../db/types'
 import { activeSales, daysBetweenDates, saleCostBasis, saleResult } from './calc'
 import type { Cents } from './money'
+import type { RealizedEvent, RewardEvent } from './crypto'
 
 export const SALES_SOURCE = '__verkoop'
 export const UNASSIGNED_SOURCE = '__bank'
@@ -24,9 +25,17 @@ export interface IncomeEntry {
   sourceKey: string
   sourceName: string
   kind: IncomeKind
-  origin: 'manueel' | 'bank' | 'verkoop'
+  origin: 'manueel' | 'bank' | 'verkoop' | 'crypto'
   refId: string
   label: string
+}
+
+export const CRYPTO_SOURCE = '__crypto'
+
+export interface CryptoIncomeInput {
+  realized: RealizedEvent[]
+  rewards: RewardEvent[]
+  symbols: Map<string, string>
 }
 
 export function incomeEntries(input: {
@@ -35,6 +44,7 @@ export function incomeEntries(input: {
   bankTx: BankTransaction[]
   items: Item[]
   sales: Sale[]
+  crypto?: CryptoIncomeInput
 }): IncomeEntry[] {
   const src = new Map(input.sources.map((s) => [s.id, s]))
   const out: IncomeEntry[] = []
@@ -86,6 +96,39 @@ export function incomeEntries(input: {
       refId: s.id,
       label: items.get(s.itemId)?.name ?? '',
     })
+  }
+  // Crypto: rewards (waarde bij ontvangst) en gerealiseerde winst/verlies bij verkoop, swap of fee.
+  const c = input.crypto
+  if (c) {
+    for (const r of c.rewards) {
+      out.push({
+        key: `cr:${r.txId}`,
+        date: r.date,
+        amountCents: r.eurCents,
+        profitCents: r.eurCents,
+        sourceKey: CRYPTO_SOURCE,
+        sourceName: 'Crypto',
+        kind: 'crypto',
+        origin: 'crypto',
+        refId: r.txId,
+        label: `reward ${c.symbols.get(r.assetId) ?? ''}`.trim(),
+      })
+    }
+    for (const r of c.realized) {
+      if (r.gainCents === 0) continue
+      out.push({
+        key: `cg:${r.txId}:${r.assetId}`,
+        date: r.date,
+        amountCents: r.gainCents,
+        profitCents: r.gainCents,
+        sourceKey: CRYPTO_SOURCE,
+        sourceName: 'Crypto',
+        kind: 'crypto',
+        origin: 'crypto',
+        refId: r.txId,
+        label: `gerealiseerd ${c.symbols.get(r.assetId) ?? ''}`.trim(),
+      })
+    }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key))
 }
