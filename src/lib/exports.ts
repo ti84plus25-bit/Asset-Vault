@@ -1,16 +1,55 @@
 import { tables } from '../db/repo'
-import { CONDITION_LABEL, STATUS_LABEL, platformName } from '../db/types'
+import { CONDITION_LABEL, INCOME_KIND_LABEL, STATUS_LABEL, TX_CATEGORY_LABEL, platformName } from '../db/types'
+import { ftables } from '../db/finance'
+import { incomeEntries } from './income'
 import { formatPercent, saleCostBasis, saleResult, saleStartDate } from './calc'
 import { csvAmount, toCsv } from './csv'
 import { formatDate } from './dates'
 
-export type ExportKind = 'items' | 'listings' | 'sales'
+export type ExportKind = 'items' | 'listings' | 'sales' | 'bank' | 'incomes'
 
 export async function buildExport(kind: ExportKind): Promise<{ filename: string; csv: string; rows: number }> {
   const t = tables()
   const items = await t.items.toArray()
   const byId = new Map(items.map((i) => [i.id, i]))
   const stamp = new Date().toISOString().slice(0, 10)
+  if (kind === 'bank') {
+    const f = ftables()
+    const accounts = new Map((await f.accounts.toArray()).map((a) => [a.id, a.name]))
+    const sources = new Map((await f.incomeSources.toArray()).map((s) => [s.id, s.name]))
+    const txs = (await f.bankTransactions.toArray()).sort((a, b) => a.date.localeCompare(b.date))
+    const csv = toCsv(txs, [
+      { header: 'Datum', value: (x) => formatDate(x.date) },
+      { header: 'Rekening', value: (x) => accounts.get(x.accountId) ?? '' },
+      { header: 'Bedrag', value: (x) => csvAmount(x.amountCents) },
+      { header: 'Tegenpartij', value: (x) => x.counterparty },
+      { header: 'Rekening tegenpartij', value: (x) => x.counterpartyIban },
+      { header: 'Omschrijving', value: (x) => x.description },
+      { header: 'Categorie', value: (x) => TX_CATEGORY_LABEL[x.category] },
+      { header: 'Inkomstenbron', value: (x) => (x.incomeSourceId ? (sources.get(x.incomeSourceId) ?? '') : '') },
+    ])
+    return { filename: `asset-vault-bank-${stamp}.csv`, csv, rows: txs.length }
+  }
+  if (kind === 'incomes') {
+    const f = ftables()
+    const entries = incomeEntries({
+      sources: await f.incomeSources.toArray(),
+      incomes: await f.incomes.toArray(),
+      bankTx: await f.bankTransactions.toArray(),
+      items,
+      sales: await t.sales.toArray(),
+    }).reverse()
+    const csv = toCsv(entries, [
+      { header: 'Datum', value: (e) => formatDate(e.date) },
+      { header: 'Bron', value: (e) => e.sourceName },
+      { header: 'Soort', value: (e) => INCOME_KIND_LABEL[e.kind] },
+      { header: 'Inkomst', value: (e) => csvAmount(e.amountCents) },
+      { header: 'Winst', value: (e) => csvAmount(e.profitCents) },
+      { header: 'Herkomst', value: (e) => e.origin },
+      { header: 'Omschrijving', value: (e) => e.label },
+    ])
+    return { filename: `asset-vault-inkomsten-${stamp}.csv`, csv, rows: entries.length }
+  }
   if (kind === 'items') {
     const csv = toCsv(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [
       { header: 'Naam', value: (i) => i.name },

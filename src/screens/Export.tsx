@@ -7,6 +7,8 @@ const KINDS: { kind: ExportKind; label: string }[] = [
   { kind: 'items', label: 'Voorraad (items)' },
   { kind: 'sales', label: 'Verkopen met winst' },
   { kind: 'listings', label: 'Listings' },
+  { kind: 'incomes', label: 'Inkomsten (alle bronnen)' },
+  { kind: 'bank', label: 'Banktransacties' },
 ]
 
 export function Export() {

@@ -124,6 +124,133 @@ export interface Sale {
   updatedAt: string
 }
 
+// ---- Bank en cash ----
+
+export type AccountKind = 'zicht' | 'spaar' | 'cash' | 'andere'
+export const ACCOUNT_KIND_LABEL: Record<AccountKind, string> = {
+  zicht: 'Zichtrekening',
+  spaar: 'Spaarrekening',
+  cash: 'Cash',
+  andere: 'Andere',
+}
+
+export interface Account {
+  id: string
+  name: string
+  kind: AccountKind
+  /** Optioneel, enkel om interne overschrijvingen te herkennen. Geen wachtwoorden! */
+  iban: string
+  balanceCents: Cents
+  balanceDate: IsoDate
+  archived: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BalanceEntry {
+  id: string
+  accountId: string
+  date: IsoDate
+  balanceCents: Cents
+  source: 'manueel' | 'import'
+  createdAt: string
+}
+
+export type TxCategory = 'onbekend' | 'inkomst' | 'uitgave' | 'intern' | 'verkoop'
+export const TX_CATEGORY_LABEL: Record<TxCategory, string> = {
+  onbekend: 'Nog in te delen',
+  inkomst: 'Inkomst',
+  uitgave: 'Uitgave',
+  intern: 'Interne overschrijving',
+  verkoop: 'Verkoop (al geteld)',
+}
+
+export interface BankTransaction {
+  id: string
+  accountId: string
+  date: IsoDate
+  amountCents: Cents
+  counterparty: string
+  counterpartyIban: string
+  description: string
+  dedupeHash: string
+  importBatchId: string
+  category: TxCategory
+  incomeSourceId: string | null
+  saleId: string | null
+  /** true = categorie door de gebruiker gekozen; automatische regels laten ze dan met rust. */
+  manual: boolean
+  createdAt: string
+}
+
+export type DateFormat = 'dd/mm/jjjj' | 'dd-mm-jjjj' | 'dd.mm.jjjj' | 'jjjj-mm-dd' | 'jjjjmmdd' | 'mm/dd/jjjj'
+
+export interface ColumnMapping {
+  date: number
+  /** Eén kolom met +/- bedrag, of aparte kolommen debet/credit. */
+  amount: number | null
+  debit: number | null
+  credit: number | null
+  counterparty: number | null
+  counterpartyIban: number | null
+  description: number | null
+  balance: number | null
+}
+
+export interface ImportProfile {
+  id: string
+  name: string
+  delimiter: string
+  decimal: ',' | '.'
+  dateFormat: DateFormat
+  hasHeader: boolean
+  /** Kolomkoppen, om het profiel automatisch te herkennen. */
+  signature: string
+  mapping: ColumnMapping
+  createdAt: string
+}
+
+// ---- Inkomsten ----
+
+export type IncomeKind = 'loon' | 'verkoop' | 'crypto' | 'freelance' | 'andere'
+export const INCOME_KIND_LABEL: Record<IncomeKind, string> = {
+  loon: 'Loon',
+  verkoop: 'Verkoop',
+  crypto: 'Crypto',
+  freelance: 'Freelance',
+  andere: 'Andere',
+}
+export type Recurrence = 'eenmalig' | 'maandelijks' | 'jaarlijks'
+
+export interface IncomeSource {
+  id: string
+  name: string
+  kind: IncomeKind
+  recurrence: Recurrence
+  expectedCents: Cents | null
+  /** Dag van de maand waarop het meestal binnenkomt (1-31). */
+  expectedDay: number | null
+  /** Tekst in tegenpartij/omschrijving waaraan bankimport deze bron herkent. */
+  matchText: string
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** Manueel ingevoerde inkomst. Bank- en verkoopinkomsten worden afgeleid, niet gekopieerd. */
+export interface Income {
+  id: string
+  sourceId: string
+  date: IsoDate
+  amountCents: Cents
+  origin: 'manueel'
+  originId: string
+  note: string
+  createdAt: string
+  updatedAt: string
+}
+
 export function platformName(p: { platform: Platform; platformName: string }): string {
   return p.platform === 'andere' && p.platformName.trim() ? p.platformName.trim() : PLATFORM_LABEL[p.platform]
 }

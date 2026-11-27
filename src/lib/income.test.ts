@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import type { BankTransaction, Income, IncomeSource, Item, Sale } from '../db/types'
+import { detectInternal, incomeEntries, missingRecurring, monthLabel, possibleDuplicates, shiftMonth, SALES_SOURCE, suggestSalesForTx, sumEntries, totalsBySource } from './income'
+
+const loon: IncomeSource = { id: 'loon', name: 'Loon', kind: 'loon', recurrence: 'maandelijks', expectedCents: 215000, expectedDay: 1, matchText: 'werkgever', archived: false, createdAt: '', updatedAt: '' }
+const freelance: IncomeSource = { ...loon, id: 'fl', name: 'Freelance', kind: 'freelance', recurrence: 'eenmalig', expectedDay: null, matchText: '' }
+
+function tx(p: Partial<BankTransaction>): BankTransaction {
+  return { id: Math.random().toString(36), accountId: 'a', date: '2026-11-01', amountCents: 0, counterparty: '', counterpartyIban: '', description: '', dedupeHash: '', importBatchId: '', category: 'onbekend', incomeSourceId: null, saleId: null, manual: false, createdAt: '', ...p }
+}
+const item: Item = { id: 'i', name: 'Jas', category: '', condition: null, quantity: 1, purchasePriceCents: 1000, purchaseDate: '2026-10-01', purchasedFrom: '', extraCostsCents: 0, estimatedValueCents: null, storageLocation: '', notes: '', type: 'verkopen', status: 'verkocht', bulkPurchaseId: null, createdAt: '', updatedAt: '' }
+const sale: Sale = { id: 's', itemId: 'i', listingId: null, platform: 'vinted', platformName: '', quantity: 1, soldAt: '2026-11-10', salePriceCents: 3000, shippingCents: 0, platformFeeCents: 200, otherCostsCents: 0, note: '', completedAt: null, returnedAt: null, createdAt: '', updatedAt: '' }
+const manual: Income = { id: 'm1', sourceId: 'fl', date: '2026-11-15', amountCents: 50000, origin: 'manueel', originId: 'm1', note: 'Website', createdAt: '', updatedAt: '' }
+
+describe('inkomsten zonder dubbels', () => {
+  const bank = [
+    tx({ id: 'b-loon', amountCents: 215000, category: 'inkomst', incomeSourceId: 'loon' }),
+    tx({ id: 'b-vinted', amountCents: 2800, category: 'verkoop', saleId: 's', date: '2026-11-12' }),
+    tx({ id: 'b-intern', amountCents: 50000, category: 'intern' }),
+    tx({ id: 'b-uit', amountCents: -350, category: 'uitgave' }),
+    tx({ id: 'b-onb', amountCents: 1000, category: 'onbekend' }),
+  ]
+  const entries = incomeEntries({ sources: [loon, freelance], incomes: [manual], bankTx: bank, items: [item], sales: [sale] })
+
+  it('verkoop telt één keer (uit de verkoopmodule), bankuitbetaling niet', () => {
+    expect(entries.filter((e) => e.origin === 'verkoop')).toHaveLength(1)
+    expect(entries.some((e) => e.refId === 'b-vinted')).toBe(false)
+  })
+  it('interne overschrijvingen, uitgaven en niet-ingedeelde ontvangsten zijn geen inkomst', () => {
+    expect(entries.map((e) => e.refId).sort()).toEqual(['b-loon', 'm1', 's'])
+  })
+  it('totalen per bron: verkoop = omzet als inkomst, netto als winst', () => {
+    const t = totalsBySource(entries)
+    expect(t.find((x) => x.sourceKey === SALES_SOURCE)).toMatchObject({ amountCents: 3000, profitCents: 1800 })
+    expect(t.find((x) => x.sourceKey === 'loon')).toMatchObject({ amountCents: 215000, profitCents: 215000 })
+    expect(sumEntries(entries)).toEqual({ amountCents: 268000, profitCents: 266800 })
+  })
+  it('teruggestuurde verkoop telt niet', () => {
+    const e = incomeEntries({ sources: [], incomes: [], bankTx: [], items: [item], sales: [{ ...sale, returnedAt: '2026-11-20' }] })
+    expect(e).toHaveLength(0)
+  })
+})
+
+describe('signalen', () => {
+  it('manuele + bankinkomst van dezelfde bron = mogelijk dubbel', () => {
+    const e = incomeEntries({
+      sources: [loon],
+      incomes: [{ ...manual, id: 'm2', sourceId: 'loon', amountCents: 215000, date: '2026-11-03' }],
+      bankTx: [tx({ id: 'b1', amountCents: 215000, category: 'inkomst', incomeSourceId: 'loon', date: '2026-11-01' })],
+      items: [],
+      sales: [],
+    })
+    expect([...possibleDuplicates(e)].sort()).toEqual(['b:b1', 'm:m2'])
+  })
+  it('interne overschrijving tussen eigen rekeningen', () => {
+    const a = tx({ id: 'out', accountId: 'zicht', amountCents: -50000, date: '2026-11-05' })
+    const b = tx({ id: 'in', accountId: 'spaar', amountCents: 50000, date: '2026-11-06' })
+    const c = tx({ id: 'other', accountId: 'zicht', amountCents: 50000, date: '2026-11-30' })
+    const d = tx({ id: 'iban', accountId: 'zicht', amountCents: -100, counterpartyIban: 'BE22222222222222' })
+    expect([...detectInternal([a, b, c, d], ['BE22 2222 2222 2222'])].sort()).toEqual(['iban', 'in', 'out'])
+  })
+  it('terugkerende inkomst die nog niet binnen is', () => {
+    expect(missingRecurring([loon], [], '2026-11-03').map((s) => s.id)).toEqual([])
+    expect(missingRecurring([loon], [], '2026-11-05').map((s) => s.id)).toEqual(['loon'])
+    const got = incomeEntries({ sources: [loon], incomes: [], bankTx: [tx({ amountCents: 1, category: 'inkomst', incomeSourceId: 'loon', date: '2026-11-02' })], items: [], sales: [] })
+    expect(missingRecurring([loon], got, '2026-11-20')).toEqual([])
+  })
+  it('stelt verkopen voor bij een uitbetaling', () => {
+    expect(suggestSalesForTx(tx({ amountCents: 2800, date: '2026-11-12' }), [sale]).map((s) => s.id)).toEqual(['s'])
+    expect(suggestSalesForTx(tx({ amountCents: 9000, date: '2026-11-12' }), [sale])).toEqual([])
+  })
+  it('maanden', () => {
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(monthLabel('2026-11')).toBe('november 2026')
+  })
+})

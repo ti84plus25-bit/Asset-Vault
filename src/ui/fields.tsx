@@ -5,13 +5,16 @@ import { cx } from './kit'
 const INPUT =
   'block min-h-13 w-full rounded-xl border-0 bg-white px-4 py-3 text-base ring-1 ring-slate-300 focus:ring-2 focus:ring-brand-700 focus:outline-none dark:bg-slate-900 dark:ring-slate-700'
 
+/** Label rond het veld; de hulptekst staat erbuiten zodat ze niet in de naam van het veld belandt. */
 export function Label({ text, children, hint }: { text: string; children: ReactNode; hint?: ReactNode }) {
   return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{text}</span>
-      {children}
-      {hint && <span className="mt-1 block text-sm text-slate-500 dark:text-slate-400">{hint}</span>}
-    </label>
+    <div>
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{text}</span>
+        {children}
+      </label>
+      {hint && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{hint}</p>}
+    </div>
   )
 }
 
@@ -97,7 +100,9 @@ export function MoneyField({
   return (
     <Label text={label} hint={invalid ? <span className="text-red-700 dark:text-red-400">Ongeldig bedrag</span> : hint}>
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-500">€</span>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-500">
+          €
+        </span>
         <input
           name={name}
           className={cx(INPUT, 'pl-9 tabular-nums', invalid && 'ring-2 ring-red-600')}

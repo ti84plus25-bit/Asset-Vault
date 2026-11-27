@@ -48,6 +48,13 @@ export const MIGRATIONS: Migration[] = [
       links: 'id, fromId, toId',
     },
   },
+  {
+    // Fase c: transacties opzoeken per importbatch (ongedaan maken) en categorie.
+    version: 2,
+    stores: {
+      bankTransactions: 'id, accountId, date, &dedupeHash, importBatchId, category',
+    },
+  },
 ]
 
 export function latestVersion(migrations: Migration[] = MIGRATIONS): number {
