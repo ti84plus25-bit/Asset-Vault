@@ -11,6 +11,7 @@ import { Banner, Button, Card, Empty, Page, SectionTitle } from '../../ui/kit'
 import { SelectField } from '../../ui/fields'
 import { StatusBadge, Thumb } from '../../ui/items'
 import { PhotoButtons } from '../../ui/PhotoPicker'
+import { LinkedFrom } from '../../ui/network'
 
 export function ItemDetail({ id }: { id: string }) {
   const item = useItem(id)
@@ -174,6 +175,8 @@ export function ItemDetail({ id }: { id: string }) {
           </div>
         </section>
       )}
+
+      <LinkedFrom toId={item.id} />
 
       {error && <Banner level="error">{error}</Banner>}
       <div className="grid grid-cols-2 gap-2 pt-2">

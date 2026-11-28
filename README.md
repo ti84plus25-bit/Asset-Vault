@@ -6,6 +6,21 @@ Een persoonlijke app voor je vermogen, verkoopvoorraad en inkomsten. Het is een 
 > ⚠️ **Deze repository is publiek.** Zet hier nooit echte data, backups (`.avault`), CSV-exports of keys in.
 > De `.gitignore` blokkeert de bekende bestandstypes, maar controleer altijd wat je commit.
 
+## Wat de app doet
+
+| Module | Inhoud |
+|---|---|
+| **Dashboard** | Totaal vermogen met samenstelling (bank, crypto, voorraad, optioneel persoonlijke assets), dagelijkse evolutie, inkomsten en winst per maand en per bron, aandachtspunten |
+| **Voorraad** | Items met foto's, staat, aantal, aankoopprijs, extra kosten, geschatte waarde, opslagplaats; 7 statussen; snel invoeren (foto → naam → prijs); bulkaankoop exact verdelen |
+| **Verkoop** | Listings per platform (vraag- en minimumprijs, link), verkoop met netto winst, marge, ROI en dagen tot verkoop; andere listings offline halen; retour |
+| **Bank en cash** | Rekeningen, snel saldo aanpassen, CSV-import met kolomkeuze en dubbeldetectie, interne overschrijvingen herkennen |
+| **Inkomsten** | Bronnen (loon, freelance…), eenmalig of terugkerend; verkopen en crypto tellen automatisch, zonder dubbels |
+| **Crypto** | Koop, verkoop, swap, transfer, fee, reward; gemiddelde aankoopprijs, gerealiseerde en ongerealiseerde winst; 18 decimalen; koersen via CoinGecko met cache |
+| **Netwerk en kennis** | Connecties met aanbod, contact, opvolgdatum; leveranciers, inkoopplekken, skills, ideeën; tags, score 1–5, koppelbaar aan items en inkomstenbronnen. Telt niet mee in het vermogen |
+| **Backup** | Versleuteld bestand met alles (ook foto's), delen naar je cloud, herstellen; CSV-export per module |
+
+Met *Meer → Opslag en privacy → Demodata laden* kun je alles uitproberen met verzonnen gegevens. Dat gaat alleen bij een lege voorraad.
+
 ## ⚠️ Belangrijk: gedeelde opslag op github.io
 
 Alle GitHub Pages-sites onder hetzelfde account delen **dezelfde origin** (`https://<gebruiker>.github.io`).

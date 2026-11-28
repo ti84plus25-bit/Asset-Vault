@@ -12,8 +12,8 @@ export function Meer() {
         <ListLink icon="bank" label="Bank en cash" sub="Rekeningen, saldo, CSV-import" href="/bank" />
         <ListLink icon="cash" label="Inkomsten" sub="Per maand en per bron" href="/inkomsten" />
         <ListLink icon="coin" label="Crypto" sub="Portefeuille, winst, koersen" href="/crypto" />
-        <ListLink icon="people" label="Netwerk" sub="Komt in fase f" disabled />
-        <ListLink icon="bulb" label="Kennis" sub="Komt in fase f" disabled />
+        <ListLink icon="people" label="Netwerk" sub="Connecties en opvolging" href="/netwerk" />
+        <ListLink icon="bulb" label="Kennis" sub="Leveranciers, inkoopplekken, skills, ideeën" href="/kennis" />
       </List>
     </Page>
   )

@@ -6,6 +6,7 @@ import { formatEuro } from '../../lib/money'
 import { goBack, navigate } from '../../router'
 import { Banner, Button, Empty, Field, List, ListLink, Page } from '../../ui/kit'
 import { MoneyField, SelectField } from '../../ui/fields'
+import { LinkedFrom } from '../../ui/network'
 
 const REC_LABEL: Record<Recurrence, string> = { eenmalig: 'Eenmalig / onregelmatig', maandelijks: 'Maandelijks', jaarlijks: 'Jaarlijks' }
 
@@ -133,6 +134,7 @@ export function SourceForm({ id, fromTx }: { id: string | null; fromTx: string |
           {src.archived ? 'Terug actief maken' : 'Archiveren'}
         </Button>
       )}
+      {src && <LinkedFrom toId={src.id} />}
     </Page>
   )
 }

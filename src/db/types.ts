@@ -315,6 +315,55 @@ export interface PriceCacheEntry {
   fetchedAt: string
 }
 
+// ---- Netwerk en kennis (telt niet mee in het vermogen) ----
+
+export interface Connection {
+  id: string
+  name: string
+  /** Wat deze persoon aanbiedt of kan (bv. "herstelt fietsen", "koopt partijen Lego"). */
+  offers: string
+  /** Vrije tekst: telefoon, e-mail, waar je elkaar kent… */
+  contact: string
+  followUpDate: IsoDate | null
+  tags: string[]
+  /** Optioneel 1-5. */
+  score: number | null
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type KnowledgeKind = 'leverancier' | 'inkoopplek' | 'skill' | 'idee'
+export const KNOWLEDGE_KIND_LABEL: Record<KnowledgeKind, string> = {
+  leverancier: 'Leverancier',
+  inkoopplek: 'Inkoopplek',
+  skill: 'Skill',
+  idee: 'Idee',
+}
+
+export interface Knowledge {
+  id: string
+  kind: KnowledgeKind
+  title: string
+  body: string
+  tags: string[]
+  score: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type LinkFrom = 'connection' | 'knowledge'
+export type LinkTo = 'item' | 'source'
+
+export interface Link {
+  id: string
+  fromType: LinkFrom
+  fromId: string
+  toType: LinkTo
+  toId: string
+  createdAt: string
+}
+
 export function platformName(p: { platform: Platform; platformName: string }): string {
   return p.platform === 'andere' && p.platformName.trim() ? p.platformName.trim() : PLATFORM_LABEL[p.platform]
 }

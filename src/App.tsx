@@ -31,6 +31,9 @@ import { CryptoImport } from './screens/crypto/CryptoImport'
 import { CryptoOverview } from './screens/crypto/CryptoOverview'
 import { CryptoTxForm } from './screens/crypto/CryptoTxForm'
 import { AllCryptoTx } from './screens/crypto/TxList'
+import { ConnectionDetail, ConnectionForm, NetwerkList } from './screens/network/Netwerk'
+import { KennisList, KnowledgeDetail, KnowledgeForm } from './screens/network/Kennis'
+import type { KnowledgeKind } from './db/types'
 import { Inkomsten } from './screens/inkomsten/Inkomsten'
 import { SourceForm, SourcesList } from './screens/inkomsten/Sources'
 import { Icon, type IconName } from './ui/icons'
@@ -142,10 +145,22 @@ function renderRoute(route: string) {
       return <WalletsList />
     case '/crypto/import':
       return <CryptoImport />
+    case '/netwerk':
+      return <NetwerkList />
+    case '/netwerk/nieuw':
+      return <ConnectionForm key={route} id={null} />
+    case '/kennis':
+      return <KennisList />
+    case '/kennis/nieuw':
+      return <KnowledgeForm key={route} id={null} kind={(match(route, '/kennis/nieuw')!.query.get('soort') as KnowledgeKind | null) ?? null} />
     case '/inkomsten/bron/nieuw':
       return <SourceForm key={route} id={null} fromTx={match(route, '/inkomsten/bron/nieuw')!.query.get('tx')} />
   }
   let m: Match | null
+  if ((m = match(route, '/netwerk/:id/bewerk'))) return <ConnectionForm key={m.params.id} id={m.params.id} />
+  if ((m = match(route, '/netwerk/:id'))) return <ConnectionDetail key={m.params.id} id={m.params.id} />
+  if ((m = match(route, '/kennis/:id/bewerk'))) return <KnowledgeForm key={m.params.id} id={m.params.id} kind={null} />
+  if ((m = match(route, '/kennis/:id'))) return <KnowledgeDetail key={m.params.id} id={m.params.id} />
   if ((m = match(route, '/crypto/tx/:id'))) return <CryptoTxForm key={m.params.id} id={m.params.id} assetId={null} />
   if ((m = match(route, '/crypto/munt/:id'))) return <AssetDetail key={m.params.id} id={m.params.id} />
   if ((m = match(route, '/bank/tx/:id'))) return <TxDetail key={m.params.id} id={m.params.id} />
@@ -215,7 +230,7 @@ const ADD_ACTIONS: { label: string; icon: IconName; phase?: string; href?: strin
   { label: 'Saldo aanpassen', icon: 'bank', href: '/bank' },
   { label: 'Inkomst', icon: 'cash', href: '/inkomsten/nieuw' },
   { label: 'Crypto-transactie', icon: 'coin', href: '/crypto/tx/nieuw' },
-  { label: 'Connectie of kennis', icon: 'people', phase: 'f' },
+  { label: 'Connectie of kennis', icon: 'people', href: '/netwerk/nieuw' },
 ]
 
 function AddSheet({ onClose }: { onClose: () => void }) {

@@ -73,13 +73,14 @@ export async function deletePhoto(id: string, d: VaultDB = defaultDb): Promise<v
 /** Item verwijderen kan enkel zonder verkopen (anders klopt de winst niet meer). */
 export async function deleteItem(id: string, d: VaultDB = defaultDb): Promise<void> {
   const t = tables(d)
-  await d.transaction('rw', [t.items, t.photos, t.listings, t.sales], async () => {
+  await d.transaction('rw', [t.items, t.photos, t.listings, t.sales, d.table('links')], async () => {
     if ((await t.sales.where('itemId').equals(id).count()) > 0) {
       throw new Error('Dit item heeft verkopen. Verwijder eerst de verkopen, of zet de status op Afgerond.')
     }
     await t.photos.where('ownerId').equals(id).delete()
     await t.listings.where('itemId').equals(id).delete()
     await t.items.delete(id)
+    await d.table('links').where('toId').equals(id).delete()
   })
 }
 

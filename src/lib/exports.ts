@@ -3,13 +3,14 @@ import { CONDITION_LABEL, INCOME_KIND_LABEL, STATUS_LABEL, TX_CATEGORY_LABEL, pl
 import { ftables } from '../db/finance'
 import { incomeEntries } from './income'
 import { ctables } from '../db/cryptoRepo'
-import { CRYPTO_TX_LABEL } from '../db/types'
+import { CRYPTO_TX_LABEL, KNOWLEDGE_KIND_LABEL } from '../db/types'
+import { ntables } from '../db/network'
 import { computePortfolio, sortTx } from './crypto'
 import { formatPercent, saleCostBasis, saleResult, saleStartDate } from './calc'
 import { csvAmount, toCsv } from './csv'
 import { formatDate } from './dates'
 
-export type ExportKind = 'items' | 'listings' | 'sales' | 'bank' | 'incomes' | 'crypto'
+export type ExportKind = 'items' | 'listings' | 'sales' | 'bank' | 'incomes' | 'crypto' | 'network'
 
 export async function buildExport(kind: ExportKind): Promise<{ filename: string; csv: string; rows: number }> {
   const t = tables()
@@ -32,6 +33,22 @@ export async function buildExport(kind: ExportKind): Promise<{ filename: string;
       { header: 'Inkomstenbron', value: (x) => (x.incomeSourceId ? (sources.get(x.incomeSourceId) ?? '') : '') },
     ])
     return { filename: `asset-vault-bank-${stamp}.csv`, csv, rows: txs.length }
+  }
+  if (kind === 'network') {
+    const n = ntables()
+    const conns = (await n.connections.toArray()).map((c) => ({ soort: 'Connectie', titel: c.name, aanbod: c.offers, details: [c.contact, c.notes].filter(Boolean).join(' | '), opvolgen: c.followUpDate, tags: c.tags, score: c.score }))
+    const know = (await n.knowledge.toArray()).map((k) => ({ soort: KNOWLEDGE_KIND_LABEL[k.kind], titel: k.title, aanbod: '', details: k.body, opvolgen: null as string | null, tags: k.tags, score: k.score }))
+    const rows = [...conns, ...know]
+    const csv = toCsv(rows, [
+      { header: 'Soort', value: (r) => r.soort },
+      { header: 'Naam/titel', value: (r) => r.titel },
+      { header: 'Biedt aan', value: (r) => r.aanbod },
+      { header: 'Details', value: (r) => r.details },
+      { header: 'Opvolgen', value: (r) => (r.opvolgen ? formatDate(r.opvolgen) : '') },
+      { header: 'Tags', value: (r) => r.tags.join(', ') },
+      { header: 'Score', value: (r) => r.score ?? '' },
+    ])
+    return { filename: `asset-vault-netwerk-kennis-${stamp}.csv`, csv, rows: rows.length }
   }
   if (kind === 'crypto') {
     const c = ctables()

@@ -50,7 +50,7 @@ test('dashboard: vermogen, dagelijkse snapshot, evolutie, inkomsten per maand', 
   // Precies één snapshot voor vandaag, ook na herladen
   await page.reload()
   await expect(hero).toBeVisible()
-  const todayCount = await page.evaluate(async () => {
+  const countSnapshots = () => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((res) => {
       const r = indexedDB.open('asset-vault')
       r.onsuccess = () => res(r.result)
@@ -64,7 +64,11 @@ test('dashboard: vermogen, dagelijkse snapshot, evolutie, inkomsten per maand', 
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     return { today: all.filter((s) => s.date === today).length, total: all.length }
   })
-  expect(todayCount).toEqual({ today: 1, total: 4 })
+  await expect.poll(countSnapshots).toEqual({ today: 1, total: 4 })
+  await page.reload()
+  await expect(hero).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await countSnapshots()).toEqual({ today: 1, total: 4 })
 
   // Evolutiegrafiek + tabel
   await expect(page.getByRole('img', { name: /Totaal vermogen: van/ })).toBeVisible()

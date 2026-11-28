@@ -4,6 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { tables } from './db/repo'
 import type { Account, BankTransaction, CryptoAsset, CryptoTx, Income, IncomeSource, Item, Listing, Photo, PriceCacheEntry, Sale, Wallet } from './db/types'
 import { ctables } from './db/cryptoRepo'
+import { ntables } from './db/network'
+import type { Connection, Knowledge, Link } from './db/types'
 import { computePortfolio, portfolioTotals, viewPosition, type Portfolio, type PortfolioTotals, type PositionView } from './lib/crypto'
 import { priceFor } from './lib/prices'
 import { ftables } from './db/finance'
@@ -105,6 +107,16 @@ export function useCrypto(): CryptoState | undefined {
     views.sort((a, b) => (b.valueCents ?? b.costCents) - (a.valueCents ?? a.costCents))
     return { assets: byId, portfolio, views, totals: portfolioTotals(views), oldestPriceAt: oldest }
   }, [assets, txs, cache])
+}
+
+export function useConnections(): Connection[] | undefined {
+  return useLiveQuery(async () => (await ntables().connections.toArray()).sort((a, b) => a.name.localeCompare(b.name, 'nl')), [])
+}
+export function useKnowledge(): Knowledge[] | undefined {
+  return useLiveQuery(async () => (await ntables().knowledge.toArray()).sort((a, b) => a.title.localeCompare(b.title, 'nl')), [])
+}
+export function useLinks(): Link[] | undefined {
+  return useLiveQuery(() => ntables().links.toArray(), [])
 }
 
 /** Unieke, niet-lege waarden van een veld (voor suggesties). */

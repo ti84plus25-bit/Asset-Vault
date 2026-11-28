@@ -6,6 +6,7 @@ import { db as defaultDb, type VaultDB } from './db'
 import { commitImport, ftables, previewImport, saveAccount, saveSource } from './finance'
 import type { ParsedTx } from '../lib/bankcsv'
 import { ctables, saveAsset, saveCryptoTx, saveWallet } from './cryptoRepo'
+import { ntables, saveConnection, saveKnowledge, toggleLink } from './network'
 
 function daysAgo(n: number): string {
   const d = new Date()
@@ -42,6 +43,16 @@ export async function loadDemoData(d: VaultDB = defaultDb): Promise<void> {
       { line: 4, date: daysAgo(3), amountCents: 1200, counterparty: 'Een vriend', counterpartyIban: '', description: 'Terugbetaling etentje', balanceCents: 245100 },
     ]
     await commitImport(zicht, await previewImport(zicht, rows, d), d)
+  }
+
+  // Netwerk en kennis (verzonnen)
+  if ((await ntables(d).connections.count()) === 0) {
+    const c1 = await saveConnection({ name: 'Demo – Verzamelaar Tom', offers: 'Koopt complete Lego-sets op', contact: 'Ontmoet op de beurs (verzonnen)', followUpDate: daysAgo(1), tags: ['lego', 'koper'], score: 4, notes: '' }, null, d)
+    await saveConnection({ name: 'Demo – Fietsenmaker Sara', offers: 'Herstelt fietsen tegen vriendenprijs', contact: '', followUpDate: null, tags: ['fiets'], score: 5, notes: '' }, null, d)
+    const k1 = await saveKnowledge({ kind: 'inkoopplek', title: 'Demo – Zondagsrommelmarkt', body: 'Vroeg gaan, cash meenemen. Veel speelgoed rond 7u.', tags: ['lego', 'rommelmarkt'], score: 4 }, null, d)
+    await saveKnowledge({ kind: 'idee', title: 'Demo – Bundels maken van losse games', body: 'Losse games apart verkopen bracht minder op dan als set.', tags: ['games'], score: null }, null, d)
+    await toggleLink('connection', c1, 'item', lego, d)
+    await toggleLink('knowledge', k1, 'item', lego, d)
   }
 
   // Crypto (verzonnen hoeveelheden)

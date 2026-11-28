@@ -7,7 +7,8 @@ import { missingRecurring, monthLabel, possibleDuplicates, totalsBySource } from
 import { formatEuro } from '../lib/money'
 import { computeNetWorth, evolution, monthlyTotals, totalOf, type Range } from '../lib/networth'
 import { useCounts, useSettings, useStorageStatus } from '../hooks'
-import { useAccounts, useBankTx, useCrypto, useIncomeEntries, useItems, useListings, useSales, useSources } from '../data'
+import { useAccounts, useBankTx, useConnections, useCrypto, useIncomeEntries, useItems, useListings, useSales, useSources } from '../data'
+import { dueFollowUps } from '../db/network'
 import { recordSnapshot, snapshotsTable } from '../db/snapshots'
 import { setSetting } from '../db/settings'
 import { navigate } from '../router'
@@ -29,6 +30,7 @@ export function Dashboard() {
   const sources = useSources()
   const entries = useIncomeEntries()
   const crypto = useCrypto()
+  const connections = useConnections()
   const snapshots = useLiveQuery(() => snapshotsTable().toArray(), [])
   const today = todayIso()
   const month = today.slice(0, 7)
@@ -81,6 +83,7 @@ export function Dashboard() {
   const staleBalances = (accounts ?? []).filter((a) => !a.archived && (daysBetweenDates(a.balanceDate, today) ?? 0) > STALE_BALANCE_DAYS)
   const missing = sources && entries ? missingRecurring(sources, entries, today) : []
   const dups = entries ? possibleDuplicates(entries).size : 0
+  const followUps = connections ? dueFollowUps(connections, today) : []
   const cryptoWarnings = crypto?.portfolio.warnings.length ?? 0
   const cryptoNoPrice = crypto?.totals.withoutPrice ?? 0
   const oldPrices = crypto?.oldestPriceAt && Date.now() - Date.parse(crypto.oldestPriceAt) > 2 * 86_400_000
@@ -113,6 +116,12 @@ export function Dashboard() {
     cryptoWarnings > 0 && (
       <Banner key="cw" level="warn" action={<Button variant="secondary" onClick={() => navigate('/crypto/transacties')}>Controleren</Button>}>
         {cryptoWarnings === 1 ? '1 crypto-transactie verkoopt' : `${cryptoWarnings} crypto-transacties verkopen`} meer dan je had.
+      </Banner>
+    ),
+    followUps.length > 0 && (
+      <Banner key="follow" level="info" action={<Button variant="secondary" onClick={() => navigate(followUps.length === 1 ? `/netwerk/${followUps[0].id}` : '/netwerk')}>Naar netwerk</Button>}>
+        Opvolgen: {followUps.slice(0, 3).map((c) => c.name).join(', ')}
+        {followUps.length > 3 ? ` en nog ${followUps.length - 3}` : ''}.
       </Banner>
     ),
     unassigned > 0 && (
