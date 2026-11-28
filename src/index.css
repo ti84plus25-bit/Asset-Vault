@@ -9,6 +9,32 @@
   --color-brand-900: #064e3b;
 }
 
+/* Grafiekkleuren (gevalideerd met de dataviz-validator: licht en donker apart gekozen). */
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --chart-surface: #ffffff;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
+  --chart-muted: #6b6a65;
+  --chart-ink: #0b0b0b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --chart-surface: #0f172a;
+    --chart-grid: #273244;
+    --chart-axis: #3a4558;
+    --chart-muted: #94a3b8;
+    --chart-ink: #f0efec;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

@@ -5,6 +5,12 @@ export interface Settings {
   lastBackupAt?: string
   lastRestoreAt?: string
   persistRequestedAt?: string
+  /** Dashboard: persoonlijke assets meetellen in het vermogen. */
+  includePersonal?: boolean
+  /** Dashboard: voorraad aan verwachte verkoopwaarde of aan aankoopwaarde. */
+  stockAt?: 'verwacht' | 'aankoop'
+  /** Dashboard: periode van de evolutiegrafiek. */
+  evolutionRange?: '30d' | '90d' | '1j' | 'alles'
 }
 
 export type SettingKey = keyof Settings
