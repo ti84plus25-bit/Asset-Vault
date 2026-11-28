@@ -135,8 +135,10 @@ function renderRoute(route: string) {
       return <SourcesList />
     case '/crypto':
       return <CryptoOverview />
-    case '/crypto/tx/nieuw':
-      return <CryptoTxForm key={route} id={null} assetId={match(route, '/crypto/tx/nieuw')!.query.get('munt')} />
+    case '/crypto/tx/nieuw': {
+      const q = match(route, '/crypto/tx/nieuw')!.query
+      return <CryptoTxForm key={route} id={null} assetId={q.get('munt')} type={q.get('type') === 'reward' ? 'reward' : null} sourceId={q.get('bron')} />
+    }
     case '/crypto/transacties':
       return <AllCryptoTx />
     case '/crypto/munten':

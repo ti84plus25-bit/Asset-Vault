@@ -119,7 +119,11 @@ describe('gemiddelde aankoopprijs, gerealiseerde en ongerealiseerde winst', () =
     const pos = p.positions.get('ada')!
     expect(decToString(pos.qty)).toBe('12.345678901234567891')
     expect(pos.costCents).toBe(555)
-    expect(p.rewards).toEqual([{ txId: expect.any(String), date: '2026-01-01', assetId: 'ada', eurCents: 555 }])
+    expect(p.rewards).toEqual([{ txId: expect.any(String), date: '2026-01-01', assetId: 'ada', quantity: pos.qty, eurCents: 555, incomeSourceId: null }])
+    // Ontvangen voor een inkomstenbron: zelfde kostprijs, bron wordt doorgegeven
+    const p2 = computePortfolio([tx({ type: 'reward', assetId: 'usdc', quantity: '500', eurCents: 46000, incomeSourceId: 'fl' })])
+    expect(p2.rewards[0].incomeSourceId).toBe('fl')
+    expect(p2.positions.get('usdc')!.costCents).toBe(46000)
   })
 
   it('fee in munten: kostprijs wordt verlies', () => {

@@ -50,7 +50,7 @@ describe('crypto-inkomsten', () => {
       items: [],
       sales: [],
       crypto: {
-        rewards: [{ txId: 'r', date: '2026-11-02', assetId: 'eth', eurCents: 500 }],
+        rewards: [{ txId: 'r', date: '2026-11-02', assetId: 'eth', quantity: 1n, eurCents: 500, incomeSourceId: null }],
         realized: [
           { txId: 's', date: '2026-11-03', assetId: 'btc', proceedsCents: 3000, costCents: 2000, gainCents: 1000 },
           { txId: 'f', date: '2026-11-04', assetId: 'btc', proceedsCents: 0, costCents: 30, gainCents: -30 },
@@ -68,6 +68,53 @@ describe('crypto-inkomsten', () => {
       ['reward ETH', 500],
     ])
     expect(totalsBySource(e)[0]).toMatchObject({ sourceName: 'Crypto', amountCents: 1470, kind: 'crypto' })
+  })
+})
+
+describe('inkomst ontvangen in crypto', () => {
+  const reward = (p: Partial<{ incomeSourceId: string | null; eurCents: number; date: string }>) => ({
+    txId: 'cx',
+    date: '2026-11-10',
+    assetId: 'usdc',
+    quantity: 500n * 10n ** 18n,
+    eurCents: 46000,
+    incomeSourceId: null as string | null,
+    ...p,
+  })
+  const symbols = new Map([['usdc', 'USDC']])
+
+  it('telt onder de gekozen bron, met de soort van die bron', () => {
+    const e = incomeEntries({ sources: [loon, freelance], incomes: [], bankTx: [], items: [], sales: [], crypto: { realized: [], rewards: [reward({ incomeSourceId: 'fl' })], symbols } })
+    expect(e).toHaveLength(1)
+    expect(e[0]).toMatchObject({ sourceKey: 'fl', sourceName: 'Freelance', kind: 'freelance', origin: 'crypto', amountCents: 46000, label: 'ontvangen in 500 USDC' })
+  })
+  it('zonder bron (of verwijderde bron) = crypto-reward', () => {
+    const e = incomeEntries({ sources: [], incomes: [], bankTx: [], items: [], sales: [], crypto: { realized: [], rewards: [reward({ incomeSourceId: 'weg' })], symbols } })
+    expect(e[0]).toMatchObject({ sourceKey: '__crypto', kind: 'crypto' })
+  })
+  it('zelfde inkomst ook manueel ingevoerd = mogelijk dubbel (2% marge op de koers)', () => {
+    const e = incomeEntries({
+      sources: [freelance],
+      incomes: [{ ...manual, amountCents: 46500, date: '2026-11-12' }],
+      bankTx: [],
+      items: [],
+      sales: [],
+      crypto: { realized: [], rewards: [reward({ incomeSourceId: 'fl' })], symbols },
+    })
+    expect([...possibleDuplicates(e)].sort()).toEqual(['cr:cx', 'm:m1'])
+    const far = incomeEntries({
+      sources: [freelance],
+      incomes: [{ ...manual, amountCents: 50000, date: '2026-11-12' }],
+      bankTx: [],
+      items: [],
+      sales: [],
+      crypto: { realized: [], rewards: [reward({ incomeSourceId: 'fl' })], symbols },
+    })
+    expect(possibleDuplicates(far).size).toBe(0)
+  })
+  it('gewone crypto-rewards worden nooit als dubbel gemarkeerd', () => {
+    const e = incomeEntries({ sources: [], incomes: [], bankTx: [], items: [], sales: [], crypto: { realized: [], rewards: [reward({}), { ...reward({}), txId: 'cy' }], symbols } })
+    expect(possibleDuplicates(e).size).toBe(0)
   })
 })
 

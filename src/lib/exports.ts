@@ -54,6 +54,7 @@ export async function buildExport(kind: ExportKind): Promise<{ filename: string;
     const c = ctables()
     const assets = new Map((await c.assets.toArray()).map((a) => [a.id, a.symbol]))
     const wallets = new Map((await c.wallets.toArray()).map((w) => [w.id, w.name]))
+    const sourceNames = new Map((await ftables().incomeSources.toArray()).map((s) => [s.id, s.name]))
     const all = await c.tx.toArray()
     const p = computePortfolio(all)
     const gain = new Map<string, number>()
@@ -72,6 +73,10 @@ export async function buildExport(kind: ExportKind): Promise<{ filename: string;
       { header: 'Fee EUR', value: (x) => csvAmount(x.feeEurCents) },
       { header: 'Fee munten', value: (x) => x.feeQuantity ?? '' },
       { header: 'Gerealiseerd', value: (x) => (gain.has(x.id) ? csvAmount(gain.get(x.id)) : '') },
+      {
+        header: 'Inkomstenbron',
+        value: (x) => (x.type !== 'reward' ? '' : x.incomeSourceId ? (sourceNames.get(x.incomeSourceId) ?? '') : 'Crypto-reward'),
+      },
       { header: 'Notitie', value: (x) => x.note },
     ])
     return { filename: `asset-vault-crypto-${stamp}.csv`, csv, rows: all.length }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ctables, deleteCryptoTx, ensureWallet, saveCryptoTx, saveWallet } from '../../db/cryptoRepo'
 import { CRYPTO_TX_LABEL, type CryptoAsset, type CryptoTx, type CryptoTxType } from '../../db/types'
-import { useCryptoAssets, useWallets } from '../../data'
+import { useCryptoAssets, usePriceCache, useSources, useWallets } from '../../data'
 import { todayIso } from '../../lib/dates'
-import { decFromString, formatPriceEur, unitPrice } from '../../lib/decimal'
-import { goBack } from '../../router'
+import { decFromString, formatPriceEur, unitPrice, valueCents } from '../../lib/decimal'
+import { formatEuro } from '../../lib/money'
+import { priceFor } from '../../lib/prices'
+import { goBack, navigate } from '../../router'
 import { Banner, Button, Field, Page, Sheet, cx } from '../../ui/kit'
 import { DateField, DecField, MoneyField, SelectField } from '../../ui/fields'
 import { AssetPickerSheet } from './AssetPicker'
@@ -15,15 +17,28 @@ const HELP: Record<CryptoTxType, string> = {
   verkoop: 'Verkocht voor euro.',
   swap: 'De ene munt ingeruild voor een andere.',
   transfer: 'Tussen je eigen wallets. Geen winst of verlies, behalve de netwerkfee.',
-  reward: 'Staking, interest, airdrop… Telt als inkomst aan de waarde bij ontvangst.',
+  reward: 'Crypto ontvangen: als betaling (kies de inkomstenbron) of als reward (staking, interest, airdrop). Telt als inkomst aan de waarde bij ontvangst.',
   fee: 'Losse fee betaald in munten.',
 }
 
-export function CryptoTxForm({ id, assetId: presetAsset }: { id: string | null; assetId: string | null }) {
+export function CryptoTxForm({
+  id,
+  assetId: presetAsset,
+  type: presetType = null,
+  sourceId: presetSource = null,
+}: {
+  id: string | null
+  assetId: string | null
+  type?: CryptoTxType | null
+  sourceId?: string | null
+}) {
   const assets = useCryptoAssets()
   const wallets = useWallets()
+  const sources = useSources()
+  const cache = usePriceCache()
   const [loaded, setLoaded] = useState(!id)
-  const [type, setType] = useState<CryptoTxType>('koop')
+  const [type, setType] = useState<CryptoTxType>(presetType ?? 'koop')
+  const [incomeSourceId, setIncomeSourceId] = useState(presetSource ?? '')
   const [date, setDate] = useState(todayIso())
   const [walletId, setWalletId] = useState('')
   const [toWalletId, setToWalletId] = useState('')
@@ -57,6 +72,7 @@ export function CryptoTxForm({ id, assetId: presetAsset }: { id: string | null; 
         setFeeQty(t.feeQuantity)
         setNote(t.note)
         setImportHash(t.importHash)
+        setIncomeSourceId(t.incomeSourceId ?? '')
       }
       setLoaded(true)
     })
@@ -66,8 +82,13 @@ export function CryptoTxForm({ id, assetId: presetAsset }: { id: string | null; 
     if (!walletId && wallets?.length) setWalletId(wallets[0].id)
   }, [wallets, walletId])
 
-  if (!assets || !wallets || !loaded) return null
+  if (!assets || !wallets || !sources || !cache || !loaded) return null
   const sym = (aid: string) => assets.find((a) => a.id === aid)?.symbol ?? ''
+  // Voorstel: waarde aan de huidige koers (alleen zinvol als de transactie van vandaag is).
+  const current = priceFor(assets.find((a) => a.id === assetId), cache)
+  const suggestCents =
+    (type === 'reward' || type === 'swap') && date === todayIso() && current.price != null && qty && decFromString(qty) > 0n ? valueCents(decFromString(qty), current.price) : null
+  const activeSources = sources.filter((s) => !s.archived || s.id === incomeSourceId)
   const needEur = type === 'koop' || type === 'verkoop' || type === 'swap' || type === 'reward'
   const valid =
     assetId !== '' &&
@@ -98,6 +119,7 @@ export function CryptoTxForm({ id, assetId: presetAsset }: { id: string | null; 
         eurCents: needEur ? (eur ?? 0) : 0,
         feeEurCents: type === 'koop' || type === 'verkoop' || type === 'swap' ? (fee ?? 0) : 0,
         feeQuantity: type === 'transfer' ? (feeQty ?? null) : null,
+        incomeSourceId: type === 'reward' && incomeSourceId ? incomeSourceId : null,
         note: note.trim(),
         importHash,
       }
@@ -163,6 +185,30 @@ export function CryptoTxForm({ id, assetId: presetAsset }: { id: string | null; 
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-400">{HELP[type]}</p>
 
+        {type === 'reward' && (
+          <SelectField
+            label="Ontvangen als"
+            value={incomeSourceId}
+            onChange={(e) => {
+              if (e.target.value === '__new') navigate('/inkomsten/bron/nieuw')
+              else setIncomeSourceId(e.target.value)
+            }}
+            hint={incomeSourceId ? 'Telt als inkomst onder deze bron (niet onder "Crypto").' : 'Telt als inkomst onder "Crypto".'}
+          >
+            <option value="">Crypto-reward (staking, interest, airdrop)</option>
+            {activeSources.length > 0 && (
+              <optgroup label="Betaling van inkomstenbron">
+                {activeSources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value="__new">+ Nieuwe inkomstenbron…</option>
+          </SelectField>
+        )}
+
         {assetButton(assetId, 'from', type === 'swap' ? 'Gegeven munt' : 'Munt')}
         <DecField label={type === 'swap' ? 'Aantal gegeven' : 'Aantal'} value={qty ?? ''} onValue={setQty} unit={sym(assetId)} />
         {type === 'swap' && (
@@ -178,6 +224,14 @@ export function CryptoTxForm({ id, assetId: presetAsset }: { id: string | null; 
             onCents={setEur}
             hint={perUnit != null ? `= ${formatPriceEur(perUnit)} per ${sym(assetId) || 'stuk'}` : undefined}
           />
+        )}
+        {suggestCents != null && suggestCents !== eur && (
+          <Button variant="secondary" onClick={() => setEur(suggestCents)}>
+            Gebruik huidige koers: {formatEuro(suggestCents)}
+          </Button>
+        )}
+        {type === 'reward' && date !== todayIso() && (
+          <p className="text-sm text-slate-500 dark:text-slate-400">Vul de waarde in euro in op de dag van ontvangst (bv. uit je factuur of de exchange).</p>
         )}
         {(type === 'koop' || type === 'verkoop' || type === 'swap') && <MoneyField label="Fee in euro" cents={fee ?? null} onCents={setFee} />}
         {walletSelect(walletId, setWalletId, 'from', type === 'transfer' ? 'Van wallet' : 'Wallet')}

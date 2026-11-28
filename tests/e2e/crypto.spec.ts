@@ -38,7 +38,7 @@ async function addTx(page: Page, type: string, opts: { search?: string; pick?: s
     await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${opts.pick}`) }).click()
   }
   await page.getByLabel(/^Aantal/).fill(opts.qty)
-  await page.getByLabel(/Betaald|Ontvangen|Waarde bij ontvangst/).fill(opts.eur)
+  await page.getByRole('textbox', { name: /^(Betaald|Ontvangen \(vóór fee\)|Waarde bij ontvangst)/ }).fill(opts.eur)
   if (opts.fee) await page.getByLabel('Fee in euro').fill(opts.fee)
   await page.getByRole('button', { name: 'Bewaren' }).click()
   await expect(page.getByRole('button', { name: 'Bewaren' })).toBeHidden()
@@ -54,7 +54,7 @@ test('crypto: koop, verkoop, reward (18 decimalen), koersen en winst', async ({ 
 
   await addTx(page, 'Koop', { search: 'bitcoin', qty: '0,5', eur: '20000', fee: '10' })
   await addTx(page, 'Verkoop', { pick: 'BTC', qty: '0,1', eur: '7000', fee: '5' })
-  await addTx(page, 'Reward', { pick: 'BTC', qty: '0,000000000000000001', eur: '0,01' })
+  await addTx(page, 'Ontvangen', { pick: 'BTC', qty: '0,000000000000000001', eur: '0,01' })
 
   // Enkel munt-id's naar CoinGecko, nooit bedragen
   for (const u of seen) expect(u).not.toMatch(/20000|0\.5|0,5|7000/)
@@ -117,5 +117,66 @@ test('crypto-CSV importeren met dubbels', async ({ page }) => {
   }
   await expect(page.getByText(/Nieuwe munten/)).toHaveCount(0)
   await page.goto('./#/crypto/transacties')
-  await expect(page.getByText(/Reward · 0,12345679 ADA/)).toBeVisible()
+  await expect(page.getByText(/Ontvangen · 0,12345679 ADA/)).toBeVisible()
+})
+
+test('inkomst ontvangen in crypto telt onder de eigen bron, met dubbelcontrole', async ({ page }) => {
+  const problems = collectProblems(page)
+  await page.route('https://api.coingecko.com/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/search')) return route.fulfill({ json: { coins: [{ id: 'usd-coin', symbol: 'usdc', name: 'USDC' }] } })
+    return route.fulfill({ json: { 'usd-coin': { eur: 0.92 } } })
+  })
+
+  // Bron "Freelance"
+  await page.goto('./#/inkomsten/bron/nieuw')
+  await page.getByLabel('Naam').fill('Freelance')
+  await page.getByLabel('Soort').selectOption('freelance')
+  await page.getByLabel('Hoe vaak').selectOption('eenmalig')
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByRole('heading', { name: 'Nieuwe bron' })).toBeHidden()
+
+  // Inkomsten -> Inkomst toevoegen -> Ontvangen in crypto
+  await page.goto('./#/inkomsten')
+  await page.getByRole('button', { name: 'Inkomst toevoegen' }).click()
+  await page.getByLabel('Bron').selectOption({ label: 'Freelance' })
+  await page.getByRole('radio', { name: 'Crypto' }).click()
+  await expect(page.getByRole('heading', { name: 'Crypto-transactie' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Ontvangen', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByLabel('Ontvangen als')).toHaveValue(/.+/)
+
+  await page.getByRole('button', { name: /Kies munt/ }).click()
+  await page.getByLabel('Munt zoeken').fill('usdc')
+  await page.getByRole('button', { name: 'Zoek op CoinGecko' }).click()
+  await page.getByRole('button', { name: /USDC · USDC/ }).click()
+  // Koers ophalen voor het voorstel
+  await page.goto('./#/crypto')
+  await expect(page.getByText(/Koersen van/)).toBeVisible()
+  await page.goto('./#/crypto/tx/nieuw?type=reward')
+  await page.getByLabel('Ontvangen als').selectOption({ label: 'Freelance' })
+  await page.getByRole('button', { name: /Kies munt/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^USDC/ }).click()
+  await page.getByLabel(/^Aantal/).fill('500')
+  await page.getByRole('button', { name: 'Gebruik huidige koers: € 460,00' }).click()
+  await expect(page.getByLabel('Waarde bij ontvangst')).toHaveValue('460,00')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  await page.screenshot({ path: 'test-results/screens/d_ontvangen.png', fullPage: true })
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByRole('button', { name: 'Bewaren' })).toBeHidden()
+
+  // Telt onder Freelance, niet onder Crypto
+  await page.goto('./#/inkomsten')
+  await expect(page.getByText('ontvangen in 500 USDC')).toBeVisible()
+  await expect(page.getByText('Freelance · 1×')).toBeVisible()
+  await expect(page.getByText(/^Crypto · /)).toHaveCount(0)
+
+  // Zelfde bedrag ook manueel in euro ingevoerd -> mogelijk dubbel
+  await page.getByRole('button', { name: 'Inkomst toevoegen' }).click()
+  await page.getByLabel('Bron').selectOption({ label: 'Freelance' })
+  await page.getByLabel('Bedrag').fill('462')
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByText('mogelijk dubbel')).toHaveCount(2)
+
+  expect(problems).toEqual([])
 })

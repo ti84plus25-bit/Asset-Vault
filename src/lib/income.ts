@@ -11,6 +11,7 @@ import type { BankTransaction, Income, IncomeKind, IncomeSource, Item, Sale } fr
 import { activeSales, daysBetweenDates, saleCostBasis, saleResult } from './calc'
 import type { Cents } from './money'
 import type { RealizedEvent, RewardEvent } from './crypto'
+import { formatDec } from './decimal'
 
 export const SALES_SOURCE = '__verkoop'
 export const UNASSIGNED_SOURCE = '__bank'
@@ -101,17 +102,20 @@ export function incomeEntries(input: {
   const c = input.crypto
   if (c) {
     for (const r of c.rewards) {
+      // Ontvangen als betaling van een eigen bron (bv. freelance in USDC): telt onder die bron.
+      const s = r.incomeSourceId ? src.get(r.incomeSourceId) : undefined
+      const sym = c.symbols.get(r.assetId) ?? ''
       out.push({
         key: `cr:${r.txId}`,
         date: r.date,
         amountCents: r.eurCents,
         profitCents: r.eurCents,
-        sourceKey: CRYPTO_SOURCE,
-        sourceName: 'Crypto',
-        kind: 'crypto',
+        sourceKey: s ? s.id : CRYPTO_SOURCE,
+        sourceName: s ? s.name : 'Crypto',
+        kind: s ? s.kind : 'crypto',
         origin: 'crypto',
         refId: r.txId,
-        label: `reward ${c.symbols.get(r.assetId) ?? ''}`.trim(),
+        label: s ? `ontvangen in ${formatDec(r.quantity, 8)} ${sym}`.trim() : `reward ${sym}`.trim(),
       })
     }
     for (const r of c.realized) {
@@ -164,13 +168,20 @@ export function sumEntries(entries: IncomeEntry[]): { amountCents: Cents; profit
  * bron, met hetzelfde bedrag, binnen 7 dagen.
  */
 export function possibleDuplicates(entries: IncomeEntry[]): Set<string> {
-  const manual = entries.filter((e) => e.origin === 'manueel')
-  const bank = entries.filter((e) => e.origin === 'bank')
+  // Kandidaten: manueel, bank, en crypto ontvangen voor een eigen bron (niet de algemene "Crypto"-rewards).
+  const cand = entries.filter((e) => e.origin === 'manueel' || e.origin === 'bank' || (e.origin === 'crypto' && e.sourceKey !== CRYPTO_SOURCE && e.key.startsWith('cr:')))
   const out = new Set<string>()
-  for (const m of manual) {
-    for (const b of bank) {
-      if (m.sourceKey === b.sourceKey && m.amountCents === b.amountCents && Math.abs(daysBetweenDates(m.date, b.date) ?? 99) <= 7) {
-        out.add(m.key)
+  for (let i = 0; i < cand.length; i++) {
+    for (let j = i + 1; j < cand.length; j++) {
+      const a = cand[i]
+      const b = cand[j]
+      if (a.origin === b.origin || a.sourceKey !== b.sourceKey) continue
+      if (Math.abs(daysBetweenDates(a.date, b.date) ?? 99) > 7) continue
+      // Crypto-waarde is een schatting aan dagkoers: 2% marge (min. € 1). Anders exact.
+      const crypto = a.origin === 'crypto' || b.origin === 'crypto'
+      const tol = crypto ? Math.max(100, Math.round(Math.max(a.amountCents, b.amountCents) * 0.02)) : 0
+      if (Math.abs(a.amountCents - b.amountCents) <= tol) {
+        out.add(a.key)
         out.add(b.key)
       }
     }

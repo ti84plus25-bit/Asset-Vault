@@ -48,7 +48,7 @@ export function AssetDetail({ id }: { id: string }) {
             sub={v?.unrealizedCents != null && v.costCents > 0 ? formatPercent(v.unrealizedCents / v.costCents) : undefined}
             tone={(v?.unrealizedCents ?? 0) > 0 ? 'pos' : (v?.unrealizedCents ?? 0) < 0 ? 'neg' : undefined}
           />
-          <Stat label="Gerealiseerd (totaal)" value={formatEuro(v?.realizedCents ?? 0)} sub={`rewards ${formatEuro(v?.rewardsCents ?? 0)}`} />
+          <Stat label="Gerealiseerd (totaal)" value={formatEuro(v?.realizedCents ?? 0)} sub={`ontvangen ${formatEuro(v?.rewardsCents ?? 0)}`} />
         </div>
       </Card>
 

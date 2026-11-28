@@ -278,7 +278,7 @@ export const CRYPTO_TX_LABEL: Record<CryptoTxType, string> = {
   swap: 'Swap',
   transfer: 'Transfer',
   fee: 'Fee',
-  reward: 'Reward',
+  reward: 'Ontvangen',
 }
 
 /**
@@ -288,7 +288,9 @@ export const CRYPTO_TX_LABEL: Record<CryptoTxType, string> = {
  *  swap:     assetId/quantity gegeven, toAssetId/toQuantity ontvangen, eurCents = waarde
  *  transfer: assetId/quantity van walletId naar toWalletId, feeQuantity gaat verloren
  *  fee:      assetId/quantity betaald als fee
- *  reward:   assetId/quantity ontvangen (staking, airdrop), eurCents = waarde bij ontvangst
+ *  reward:   assetId/quantity ontvangen, eurCents = waarde bij ontvangst. Zonder incomeSourceId is
+ *            het een crypto-reward (staking, airdrop); met incomeSourceId een inkomst van die bron
+ *            (bv. freelance betaald in crypto).
  */
 export interface CryptoTx {
   id: string
@@ -303,6 +305,8 @@ export interface CryptoTx {
   eurCents: Cents
   feeEurCents: Cents
   feeQuantity: string | null
+  /** Enkel bij "Ontvangen": inkomstenbron (leeg = crypto-reward). Oudere records hebben dit veld niet. */
+  incomeSourceId?: string | null
   note: string
   importHash: string
   createdAt: string

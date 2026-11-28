@@ -4,7 +4,7 @@ import { useSources } from '../../data'
 import { todayIso } from '../../lib/dates'
 import { goBack, navigate } from '../../router'
 import { Banner, Button, Field, Page } from '../../ui/kit'
-import { DateField, MoneyField, SelectField } from '../../ui/fields'
+import { DateField, MoneyField, Segmented, SelectField } from '../../ui/fields'
 
 export function IncomeForm({ id, sourceId: initialSource }: { id: string | null; sourceId: string | null }) {
   const sources = useSources()
@@ -50,6 +50,19 @@ export function IncomeForm({ id, sourceId: initialSource }: { id: string | null;
 
   return (
     <Page title={id ? 'Inkomst bewerken' : 'Inkomst toevoegen'} back="/inkomsten">
+      {!id && (
+        <Segmented
+          label="Ontvangen in"
+          value="euro"
+          onChange={(v) => {
+            if (v === 'crypto') navigate(`/crypto/tx/nieuw?type=reward${sourceId ? `&bron=${sourceId}` : ''}`, { replace: true })
+          }}
+          options={[
+            { value: 'euro', label: 'Euro' },
+            { value: 'crypto', label: 'Crypto' },
+          ]}
+        />
+      )}
       <Banner level="info">
         Verkopen tellen automatisch mee. Komt dit bedrag ook via je bankimport binnen, deel dan liever die transactie in, anders telt het dubbel.
       </Banner>

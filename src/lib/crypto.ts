@@ -34,7 +34,10 @@ export interface RewardEvent {
   txId: string
   date: string
   assetId: string
+  quantity: Dec
   eurCents: number
+  /** Inkomstenbron; null = crypto-reward. */
+  incomeSourceId: string | null
 }
 
 export interface PortfolioWarning {
@@ -123,7 +126,7 @@ export function computePortfolio(txs: CryptoTx[]): Portfolio {
       case 'reward':
         add(tx.assetId, q, tx.eurCents)
         pos(tx.assetId).rewardsCents += tx.eurCents
-        rewards.push({ txId: tx.id, date: tx.date, assetId: tx.assetId, eurCents: tx.eurCents })
+        rewards.push({ txId: tx.id, date: tx.date, assetId: tx.assetId, quantity: q, eurCents: tx.eurCents, incomeSourceId: tx.incomeSourceId ?? null })
         wal(tx.walletId, tx.assetId, q)
         break
       case 'verkoop': {

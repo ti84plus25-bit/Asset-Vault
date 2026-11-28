@@ -71,7 +71,7 @@ export function CryptoOverview() {
           <Stat
             label={`Gerealiseerd ${year}`}
             value={formatEuro(realizedYear)}
-            sub={`rewards ${formatEuro(rewardsYear)}`}
+            sub={`ontvangen ${formatEuro(rewardsYear)}`}
             tone={realizedYear > 0 ? 'pos' : realizedYear < 0 ? 'neg' : undefined}
           />
         </div>
